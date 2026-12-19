@@ -1,0 +1,161 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "67203e44-ea6d-47fd-b8a8-6d1888365923",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "tables": {
+    "city_profiles": {
+      "name": "city_profiles",
+      "columns": {
+        "city": {
+          "name": "city",
+          "type": "text",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": true
+        },
+        "dataset": {
+          "name": "dataset",
+          "type": "text",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": false
+        },
+        "record": {
+          "name": "record",
+          "type": "text",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "weather_readings": {
+      "name": "weather_readings",
+      "columns": {
+        "city": {
+          "name": "city",
+          "type": "text",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": false
+        },
+        "measured": {
+          "name": "measured",
+          "type": "integer",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": false
+        },
+        "rainfall": {
+          "name": "rainfall",
+          "type": "real",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": false
+        },
+        "temperature": {
+          "name": "temperature",
+          "type": "real",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "weather_readings_city_measured_pk": {
+          "name": "weather_readings_city_measured_pk",
+          "columns": [
+            "city",
+            "measured"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "scenario_runs": {
+      "name": "scenario_runs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": true
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": false
+        },
+        "created": {
+          "name": "created",
+          "type": "integer",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": false
+        },
+        "scenario": {
+          "name": "scenario",
+          "type": "text",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": false
+        },
+        "seed": {
+          "name": "seed",
+          "type": "integer",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": false
+        },
+        "stopped": {
+          "name": "stopped",
+          "type": "real",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": false
+        },
+        "processed": {
+          "name": "processed",
+          "type": "integer",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": false
+        },
+        "avg_wait": {
+          "name": "avg_wait",
+          "type": "real",
+          "notNull": true,
+          "autoincrement": false,
+          "primaryKey": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

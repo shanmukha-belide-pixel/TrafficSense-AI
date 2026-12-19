@@ -1,0 +1,13 @@
+{
+  "name": "trafficsense-ai",
+  "main": "cloudflare.mjs",
+  "compatibility_date": "2025-10-01",
+  "workers_dev": true,
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}

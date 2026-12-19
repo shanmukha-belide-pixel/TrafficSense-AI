@@ -1,0 +1,8 @@
+dist/
+
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
+.DS_Store
+public/TrafficSense-AI.zip
