@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="390" viewBox="0 0 900 390" role="img" aria-labelledby="title description">
+  <title id="title">TrafficSense AI architecture</title>
+  <desc id="description">The browser runs the simulation and stores local sessions. It calls a Cloudflare Worker over HTTPS for city data and shared results in D1. Direct map and traffic services supply street maps, routes and traffic reports.</desc>
+  <style>
+    text { font-family: 'DejaVu Sans Mono', Consolas, monospace; font-size: 17px; text-anchor: middle; fill: #1f2937 }
+    .heading { font-size: 19px; font-weight: bold }
+    .detail { font-size: 15px; fill: #495668 }
+    .panel { fill: #f6f8fa }
+    .box { fill: #ffffff }
+    .lines { stroke: #627080; stroke-width: 1.4; fill: none }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #f0f6fc }
+      .detail { fill: #bdc9d9 }
+      .panel { fill: #151b23 }
+      .box { fill: #212830 }
+      .lines { stroke: #9caebf }
+    }
+  </style>
+  <rect class="panel" width="900" height="390" rx="8"/>
+  <rect class="box" x="30" y="123" width="840" height="52"/>
+  <g class="lines">
+    <path d="M450 45V69 M450 95V123 M30 123H870V175H30Z M310 123V175 M590 123V175"/>
+    <path d="M170 175V218 M450 175V218 M730 175V197H599V322H606 M599 234H612 M170 271V305 M450 271V305"/>
+  </g>
+  <text class="heading" x="450" y="34">TrafficSense AI</text>
+  <text x="450" y="87">Web browser · JavaScript</text>
+  <text x="170" y="155">Simulation lab</text>
+  <text x="450" y="155">City data API</text>
+  <text x="730" y="155">Maps &amp; traffic</text>
+  <text class="detail" x="492" y="202">HTTPS</text>
+  <text x="170" y="240">3D simulator</text>
+  <text class="detail" x="170" y="263">12 junctions · 9 agents</text>
+  <text x="450" y="240">Cloudflare Worker</text>
+  <text class="detail" x="450" y="263">City, weather &amp; run APIs</text>
+  <text x="730" y="240">OpenStreetMap &amp; OSRM</text>
+  <text class="detail" x="730" y="263">Street tiles &amp; routes</text>
+  <text x="170" y="328">Browser storage</text>
+  <text class="detail" x="170" y="353">Sessions &amp; preferences</text>
+  <text x="450" y="328">Cloudflare D1</text>
+  <text class="detail" x="450" y="353">Profiles, weather &amp; runs</text>
+  <text x="730" y="328">Waze &amp; optional TomTom</text>
+  <text class="detail" x="730" y="353">Live traffic reports</text>
+</svg>

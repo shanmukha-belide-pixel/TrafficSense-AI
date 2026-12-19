@@ -4,6 +4,16 @@ Home opens by default. Choose a city to see its 2025 traffic averages and a prev
 
 The Command Center displays separate traffic, street, satellite and route views for Hyderabad, Bengaluru, Mumbai, Chennai, Kolkata and New Delhi, including their states or territory. An optional educational lab simulates 12 intersections and 17 connecting links with nine software agents. Do not connect this software to traffic infrastructure.
 
+---
+
+## 🏗️ Architecture
+
+![TrafficSense AI architecture with browser simulation, a Cloudflare Worker backed by D1, and external map and traffic services](public/architecture.svg)
+
+The browser simulates vehicles and traffic lights. The Worker stores shared trial results in D1 and retrieves weather observations, street geometry and satellite imagery. Live traffic reports appear separately from simulated vehicle movements.
+
+---
+
 ## Present a traffic experiment
 
 Choose Compare signals on Home and select Present. Play demo replays a four-minute comparison in 30 seconds at 8× speed. Pause, seek, or show the final result. New trial changes the random seed for both runs. Export CSV saves the per-second readings for both controllers, including vehicles waiting to enter the network.
