@@ -1,46 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
 <defs>
-  <linearGradient id="badge" x1="4" y1="2" x2="60" y2="62" gradientUnits="userSpaceOnUse">
-    <stop stop-color="#162b49"/>
-    <stop offset="1" stop-color="#070e1a"/>
+  <linearGradient id="pillar" x1="7" y1="7" x2="27" y2="57" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#173052"/>
+    <stop offset="1" stop-color="#0a1526"/>
   </linearGradient>
-  <linearGradient id="rim" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
-    <stop stop-color="#7ceeff" stop-opacity=".58"/>
-    <stop offset=".5" stop-color="#2cd4f4" stop-opacity=".22"/>
-    <stop offset="1" stop-color="#1c3556" stop-opacity=".45"/>
+  <linearGradient id="laneMain" x1="33" y1="45.5" x2="49.5" y2="25.5" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#2ce59d"/>
+    <stop offset=".55" stop-color="#2cd4f4"/>
+    <stop offset="1" stop-color="#8cf8ff"/>
   </linearGradient>
-  <radialGradient id="glow" cx="32" cy="32" r="22" gradientUnits="userSpaceOnUse">
-    <stop stop-color="#2cd4f4" stop-opacity=".26"/>
-    <stop offset="1" stop-color="#2cd4f4" stop-opacity="0"/>
-  </radialGradient>
-  <linearGradient id="roadA" x1="16" y1="16" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-    <stop stop-color="#60a5fa"/>
-    <stop offset="1" stop-color="#2563eb"/>
+  <linearGradient id="laneSub" x1="33" y1="53" x2="56" y2="34" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#2cd4f4"/>
+    <stop offset="1" stop-color="#3b82f6"/>
   </linearGradient>
-  <linearGradient id="roadB" x1="16" y1="48" x2="48" y2="16" gradientUnits="userSpaceOnUse">
-    <stop stop-color="#36dbab"/>
-    <stop offset=".52" stop-color="#2cd4f4"/>
-    <stop offset="1" stop-color="#9cf9ff"/>
+  <linearGradient id="spark" x1="44" y1="6.4" x2="57.6" y2="19.6" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#e8fdff"/>
+    <stop offset=".55" stop-color="#39f3e3"/>
+    <stop offset="1" stop-color="#0ea5e9"/>
   </linearGradient>
-  <linearGradient id="coreRim" x1="25" y1="25" x2="39" y2="39" gradientUnits="userSpaceOnUse">
-    <stop stop-color="#a8fbff"/>
-    <stop offset="1" stop-color="#36dbab"/>
-  </linearGradient>
-  <radialGradient id="coreGlow" cx="31" cy="31" r="4.5" gradientUnits="userSpaceOnUse">
-    <stop stop-color="#d8fff4"/>
-    <stop offset=".55" stop-color="#36dbab"/>
-    <stop offset="1" stop-color="#10b981"/>
-  </radialGradient>
 </defs>
-<rect x="2" y="2" width="60" height="60" rx="16" fill="url(#badge)"/>
-<rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="url(#rim)" stroke-width="1.5"/>
-<circle cx="32" cy="32" r="22" fill="url(#glow)"/>
-<path d="M17 17L47 47" stroke="url(#roadA)" stroke-width="7.5" stroke-linecap="round"/>
-<path d="M17.5 17.5L23 23M41 41L46.5 46.5" stroke="#dbeafe" stroke-opacity=".48" stroke-width="1.35" stroke-linecap="round"/>
-<path d="M25 39L39 25" stroke="#0b1729" stroke-width="12.5" stroke-linecap="round"/>
-<path d="M17 47L47 17" stroke="url(#roadB)" stroke-width="7.5" stroke-linecap="round"/>
-<path d="M17.5 46.5L23 41M41 23L46.5 17.5" stroke="#eafffb" stroke-opacity=".58" stroke-width="1.35" stroke-linecap="round"/>
-<path d="M27.9 17.6A15 15 0 0 1 36.1 17.6M46.4 27.9A15 15 0 0 1 46.4 36.1M36.1 46.4A15 15 0 0 1 27.9 46.4M17.6 36.1A15 15 0 0 1 17.6 27.9" stroke="#8ff6ff" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/>
-<circle cx="32" cy="32" r="7.5" fill="#091322" stroke="url(#coreRim)" stroke-width="2.2"/>
-<circle cx="32" cy="32" r="3.6" fill="url(#coreGlow)"/>
+<rect x="7" y="7" width="20" height="50" rx="10" fill="url(#pillar)" stroke="#2cd4f4" stroke-width="2.2"/>
+<circle cx="17" cy="18.5" r="4.3" fill="#ff5a76"/>
+<circle cx="15.7" cy="17.2" r="1.25" fill="#ffb8c4"/>
+<circle cx="17" cy="32" r="4.3" fill="#ffb03b"/>
+<circle cx="15.7" cy="30.7" r="1.25" fill="#ffe4a3"/>
+<circle cx="17" cy="45.5" r="4.3" fill="#2ce59d"/>
+<circle cx="15.7" cy="44.2" r="1.25" fill="#bcffe4"/>
+<path d="M33 45.5C42 45.5 42 31.5 49.5 25.5" stroke="url(#laneMain)" stroke-width="5.2" stroke-linecap="round"/>
+<path d="M33 53C45.5 53 47.5 39.5 56 34" stroke="url(#laneSub)" stroke-width="3.4" stroke-linecap="round"/>
+<path d="M51 6.4Q51.5 11.8 57.6 13Q51.5 14.2 51 19.6Q50.5 14.2 44.4 13Q50.5 11.8 51 6.4Z" fill="url(#spark)" stroke="#0284c7" stroke-width=".7" stroke-linejoin="round"/>
 </svg>
