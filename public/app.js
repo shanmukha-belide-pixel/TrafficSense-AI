@@ -31,7 +31,7 @@ if(!Array.isArray(sessions))sessions=[]
 if(!learn?.Q||!Array.isArray(learn.history))learn={Q:{},history:[]}
 let sim=new City(cfg,learn.Q),run=true,screen=1,focus=5,road='5-6',historyWindow=300,trainTimer=null,trainTarget=0,toastTimer,source=0,dest=11,alg=6,route=null,frame=0,replay=null,picking='start',compareRoutes=[],category=4,priority=cfg.priority,goal='Priority',query='',lastRead=0
 const modes=['Adaptive','Fixed time','Q-learning','Manual'],weathers=['Clear','Rain','Heavy rain'],speedOptions=[.5,1,2,4,8,16].map(v=>[v,v+'×'])
-const brand='<div class="brand"><img src="logo.svg" alt=""><span>TrafficSense <span>AI</span></span></div>'
+const brand='<div class="brand"><img src="logo.svg?v=2" alt=""><span>TrafficSense <span>AI</span></span></div>'
 const goto=(i,t,icon='',cl='')=>btn('go:'+i,t||pages[i][0],icon,cl)
 function snapshot(){
  let {time,serial,g,signals,totals,history,events,missions,evaluations,samples,records,prediction,pending}=sim
