@@ -71,7 +71,7 @@ test('Home links all cities to their local preview and dated traffic figures',as
 
 test('Cloudflare serves assets, retries failed setup and preserves data on cold starts',async()=>{
  const {statements}=await import('./schema.mjs')
- assert.deepEqual(statements,readFileSync('drizzle/0000_city_data.sql','utf8').split('--> statement-breakpoint').map(s=>s.trim()))
+ assert.deepEqual(statements,readFileSync('drizzle/0000_city_data.sql','utf8').replaceAll('\r\n','\n').split('--> statement-breakpoint').map(s=>s.trim()))
  const sqlite=new DatabaseSync(':memory:')
  const env={
   ASSETS:{fetch:()=>new Response('Home')},
