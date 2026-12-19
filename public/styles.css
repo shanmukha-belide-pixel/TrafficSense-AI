@@ -35,7 +35,7 @@ small,.small{font-size:.8rem;color:var(--muted)}
 b,strong{font-weight:620}
 #sidebar{display:flex;flex-direction:column;width:var(--side);position:fixed;inset:0 auto 0 0;border-right:1px solid var(--hair);background:var(--nav);z-index:10;overflow:auto;scrollbar-width:thin}
 .brand{display:flex;align-items:center;gap:10px;min-height:68px;padding:0 21px;font-size:1.2rem;letter-spacing:-.7px;font-weight:700;white-space:nowrap}
-.brand img{width:34px;height:36px}
+.brand img{width:34px;height:34px}
 .brand span span{color:var(--cyan)}
 nav{padding:6px 13px 14px;flex:1}
 .navlabel{font-size:.69rem;color:var(--dim);font-weight:630;letter-spacing:1.2px;margin:21px 12px 10px;text-transform:uppercase}
