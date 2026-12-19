@@ -1,18 +1,46 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
 <defs>
-  <linearGradient id="bg" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-    <stop stop-color="#112238"/>
-    <stop offset="1" stop-color="#08101c"/>
+  <linearGradient id="badge" x1="4" y1="2" x2="60" y2="62" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#162b49"/>
+    <stop offset="1" stop-color="#070e1a"/>
   </linearGradient>
-  <linearGradient id="wave" x1="23" y1="11" x2="33" y2="29" gradientUnits="userSpaceOnUse">
-    <stop stop-color="#39f3e3"/>
+  <linearGradient id="rim" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#7ceeff" stop-opacity=".58"/>
+    <stop offset=".5" stop-color="#2cd4f4" stop-opacity=".22"/>
+    <stop offset="1" stop-color="#1c3556" stop-opacity=".45"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="32" cy="32" r="22" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#2cd4f4" stop-opacity=".26"/>
+    <stop offset="1" stop-color="#2cd4f4" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="roadA" x1="16" y1="16" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#60a5fa"/>
+    <stop offset="1" stop-color="#2563eb"/>
+  </linearGradient>
+  <linearGradient id="roadB" x1="16" y1="48" x2="48" y2="16" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#36dbab"/>
+    <stop offset=".52" stop-color="#2cd4f4"/>
+    <stop offset="1" stop-color="#9cf9ff"/>
+  </linearGradient>
+  <linearGradient id="coreRim" x1="25" y1="25" x2="39" y2="39" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#a8fbff"/>
     <stop offset="1" stop-color="#36dbab"/>
   </linearGradient>
+  <radialGradient id="coreGlow" cx="31" cy="31" r="4.5" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#d8fff4"/>
+    <stop offset=".55" stop-color="#36dbab"/>
+    <stop offset="1" stop-color="#10b981"/>
+  </radialGradient>
 </defs>
-<rect x="1.5" y="1.5" width="37" height="37" rx="9.5" fill="url(#bg)" stroke="#274365" stroke-width="1.5"/>
-<rect x="8.5" y="7" width="12.5" height="26" rx="6.25" fill="#0d1b2d" stroke="#2cd4f4" stroke-width="1.8"/>
-<circle cx="14.75" cy="13.2" r="2.35" fill="#ff7083"/>
-<circle cx="14.75" cy="20" r="2.35" fill="#ffb550"/>
-<circle cx="14.75" cy="26.8" r="2.35" fill="#36dbab"/>
-<path d="M24.6 15.2a7.5 7.5 0 0 1 0 9.6M28.6 11.4a12.8 12.8 0 0 1 0 17.2" stroke="url(#wave)" stroke-width="2.6" stroke-linecap="round"/>
+<rect x="2" y="2" width="60" height="60" rx="16" fill="url(#badge)"/>
+<rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="url(#rim)" stroke-width="1.5"/>
+<circle cx="32" cy="32" r="22" fill="url(#glow)"/>
+<path d="M17 17L47 47" stroke="url(#roadA)" stroke-width="7.5" stroke-linecap="round"/>
+<path d="M17.5 17.5L23 23M41 41L46.5 46.5" stroke="#dbeafe" stroke-opacity=".48" stroke-width="1.35" stroke-linecap="round"/>
+<path d="M25 39L39 25" stroke="#0b1729" stroke-width="12.5" stroke-linecap="round"/>
+<path d="M17 47L47 17" stroke="url(#roadB)" stroke-width="7.5" stroke-linecap="round"/>
+<path d="M17.5 46.5L23 41M41 23L46.5 17.5" stroke="#eafffb" stroke-opacity=".58" stroke-width="1.35" stroke-linecap="round"/>
+<path d="M27.9 17.6A15 15 0 0 1 36.1 17.6M46.4 27.9A15 15 0 0 1 46.4 36.1M36.1 46.4A15 15 0 0 1 27.9 46.4M17.6 36.1A15 15 0 0 1 17.6 27.9" stroke="#8ff6ff" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="32" cy="32" r="7.5" fill="#091322" stroke="url(#coreRim)" stroke-width="2.2"/>
+<circle cx="32" cy="32" r="3.6" fill="url(#coreGlow)"/>
 </svg>
