@@ -72,12 +72,21 @@ export function schedule(q,w,priority=-1,min=6,max=28){
  backtrack([]);return {...best,trace,scores}
 }
 export const rules=[['Dense','Priority'],['Overdue','Priority'],['Emergency','Preempt'],['Preempt','Priority'],['Blocked','Exclude'],['Conflict','Hold']]
-export function infer(input,goal='Priority'){
+export function infer(input,goal='Priority',ruleSet=rules){
  let facts=new Set(input),steps=[],proof=[]
  let changed=true
- while(changed){changed=false;for(let [p,c] of rules)if(facts.has(p)&&!facts.has(c)){steps.push(p+' ⇒ '+c);facts.add(c);changed=true}}
- function prove(g){proof.push('Check '+g);if(input.includes(g)){proof.push(g+' observed');return true}
- return rules.some(([p,c])=>c===g&&prove(p))}
+ while(changed){changed=false;for(let [p,c] of ruleSet)if(facts.has(p)&&!facts.has(c)){steps.push(p+' ⇒ '+c);facts.add(c);changed=true}}
+ // Only the current proof path is active. A cycle cannot rule out other proofs.
+ const visited=new Set()
+ function prove(g){
+  proof.push('Check '+g)
+  if(input.includes(g)){proof.push(g+' observed');return true}
+  if(visited.has(g)){proof.push('Skip cycle at '+g);return false}
+  visited.add(g)
+  const proved=ruleSet.some(([premise,conclusion])=>conclusion===g&&prove(premise))
+  visited.delete(g)
+  return proved
+ }
  const ok=prove(goal);proof.push(goal+(ok?' proved':' unproved'));return {facts:[...facts],steps,proof,ok}
 }
 export const inputs=['Density','Weather','Period','Collision','Closure','Previous congestion'],classes=['Low','Moderate','High']

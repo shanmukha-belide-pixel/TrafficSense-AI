@@ -93,6 +93,6 @@ export default {
   if(!Object.hasOwn(assets,path))return new Response('Not found',{status:404})
   const [type,value]=assets[path]
   const bytes=Uint8Array.from(atob(value),v=>v.charCodeAt(0))
-  return new Response(request.method==='HEAD'?null:bytes,{headers:{'Content-Type':type,'Cache-Control':'private, max-age=0, must-revalidate','X-Content-Type-Options':'nosniff',...(path.endsWith('.zip')?{'Content-Disposition':'attachment; filename="TrafficSense-AI.zip"'}:{})}})
+  return new Response(request.method==='HEAD'?null:bytes,{headers:{'Content-Type':type,'Cache-Control':'private, max-age=0, must-revalidate','X-Content-Type-Options':'nosniff'}})
  }
 }

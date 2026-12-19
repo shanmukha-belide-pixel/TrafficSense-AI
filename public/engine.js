@@ -252,10 +252,15 @@ export class City{
  for(let {l,v,next,finish} of transfers){
  let m=v.mission
  if(l.cars[0]!==v)continue
- if(!this.lite&&l.j>=0){
-  const signal=this.signals[l.j],passes=signal.passes??=[]
-  while(passes.length&&passes[0][0]<=this.time-59)passes.shift()
-  passes.push([this.time+1,l.d]);signal.served++
+ // Count actual crossings in training too. Only the dashboard needs the event log.
+ if(l.j>=0){
+  const signal=this.signals[l.j]
+  signal.served=(signal.served??0)+1
+  if(!this.lite){
+   const passes=signal.passes??=[]
+   while(passes.length&&passes[0][0]<=this.time-59)passes.shift()
+   passes.push([this.time+1,l.d])
+  }
  }
  l.cars.shift();v.p-=l.len
  if(m){m.steps.push({time:this.time+1,text:'Cleared '+junction(l.j)+' • priority released'});m.k++
@@ -278,17 +283,20 @@ export function trainEpisode(cfg,Q,seed){
  let rng=random(seed+93),c=new City({...cfg,mode:'Manual',seed},Q,true),reward=0,changes=0,trace=[]
  c.run(20)
  for(let step=0;step<20;step++){
- let before=c.totals.done,o=c.obs
  let rows=c.signals.map((s,i)=>{
  let k=state(s.q,s.w,s.axis),row=Q[k]||[0,0],explore=rng()<cfg.epsilon,a=explore?+(rng()<.5):+(row[1]>row[0])
  s.manual=a?1-s.axis:s.axis
- return {i,k,a,explore,invalid:a&&(s.age<cfg.min||s.phase!=='Green'),q:sum(s.q),w:Math.max(...s.w)}
+ return {i,k,a,explore,servedBefore:s.served,invalid:a&&(s.age<cfg.min||s.phase!=='Green'),q:sum(s.q),w:Math.max(...s.w)}
  })
  c.run(4)
  for(let x of rows){
- let s=c.signals[x.i],ns=state(s.q,s.w,s.axis),r=(c.totals.done-before)/12+(x.q-sum(s.q))+.1*(x.w-Math.max(...s.w))-.12*sum(s.q)-c.obs.congestion/100-(x.invalid?2:0)-(Math.max(...s.w)>cfg.wait?3:0)
+ const s=c.signals[x.i],ns=state(s.q,s.w,s.axis)
+ const served=s.served-x.servedBefore,queue=sum(s.q),wait=Math.max(...s.w)
+ const stoppedShare=queue/Math.max(1,sum(s.density))
+ const r=served+(x.q-queue)+.1*(x.w-wait)-.12*queue-stoppedShare
+          -(x.invalid?2:0)-(wait>cfg.wait?3:0)
  let u=update(Q,x.k,x.a,r,ns,cfg.alpha,cfg.gamma);reward+=r;changes++
- if(!x.i)trace.push({...x,...u,r,ns})
+ if(!x.i)trace.push({...x,...u,r,ns,served,queue,wait,stoppedShare})
  }
  }
  return {reward:reward/changes,trace}

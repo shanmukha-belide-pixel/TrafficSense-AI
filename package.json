@@ -1,0 +1,13 @@
+{
+  "name": "trafficsense-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "check": "node check.mjs",
+    "test": "node --test tests.mjs data-tests.mjs real-tests.mjs street-tests.mjs",
+    "build": "node build.mjs",
+    "verify": "npm run check && npm test && npm run build && node --check dist/server/index.js"
+  }
+}

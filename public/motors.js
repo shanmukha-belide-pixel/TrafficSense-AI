@@ -106,22 +106,24 @@ export function drawDiagram(view,sim,focus,labels=true,now=performance.now()){
  const xy=([lat,lon])=>[view.width/2+lon*111195*scale,view.height/2-lat*111195*scale]
  return drawCrossing({...view,scale,xy},schematic,sim,focus,labels,now)
 }
-let before=new Map(),stamp=0,span=0,capturedSim=null
-export function captureCars(sim,focus,duration){
- before.clear();capturedSim=sim;stamp=performance.now();span=duration
+// A preview and a saved lab can have identical car IDs but different clocks.
+const motion=new WeakMap()
+export function captureCars(sim,focus,duration,stamp=performance.now()){
+ const before=new Map()
+ motion.set(sim,{before,stamp,span:duration,focus})
  for(let l of sim.all){
   if(l.i!==focus&&l.j!==focus)continue
   for(let v of l.cars)before.set(v.id,l.j===focus?v.p-l.len:v.p)
  }
 }
 export function vehiclePositions(sim,focus,now=performance.now(),range=95){
- const same=capturedSim===sim
- const fraction=span&&same?clamp((now-stamp)/span,0,1):1
+ const {before,span,stamp,focus:source}=motion.get(sim)??{}
+ const fraction=span&&source===focus?clamp((now-stamp)/span,0,1):1
  const result=[]
  for(const l of sim.all){
   if(l.i!==focus&&l.j!==focus)continue
   for(const v of l.cars){
-   const target=l.j===focus?v.p-l.len:v.p,prior=same?(before.get(v.id)??target):target
+   const target=l.j===focus?v.p-l.len:v.p,prior=fraction<1?(before.get(v.id)??target):target
    const front=prior+(target-prior)*fraction
    if(Math.abs(front)<range)result.push({v,front,d:l.d})
   }

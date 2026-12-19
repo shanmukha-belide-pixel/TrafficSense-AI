@@ -1,8 +1,27 @@
 # TrafficSense AI
 
-Home opens by default. Choose a city to see its 2025 traffic averages and a preview of a simulated junction. Select the preview to open Live Simulation, or use View traffic, Directions or Satellite imagery for the city map. The six preview images come from the 3D simulator. They are illustrations of the selected areas.
+[Open the live GitHub Pages demo](https://shanmukha-belide-pixel.github.io/TrafficSense-AI/)
 
-The Command Center displays separate traffic, street, satellite and route views for Hyderabad, Bengaluru, Mumbai, Chennai, Kolkata and New Delhi, including their states or territory. An optional educational lab simulates 12 intersections and 17 connecting links with nine software agents. Do not connect this software to traffic infrastructure.
+TrafficSense AI models 12 junctions, 17 connecting roads and nine software agents. Choose a city on Home to watch a simulated 3D intersection. Pause or resume with the round control, or select the junction to open Live Simulation. The preview runs separately from your saved session and starts paused when reduced motion is enabled.
+
+## AI Concepts Mapping
+
+| FAI topic | What to demonstrate | Implementation |
+| --- | --- | --- |
+| Multi-agent systems | Observe traffic, request a signal phase and move vehicles through a junction. | [`City`](public/engine.js#L41), [`scan()`](public/engine.js#L116), [`tick()`](public/engine.js#L210) |
+| Uninformed and informed search | Compare nine searches, including breadth-first, uniform-cost and A*, on the same road network. | [`search()`](public/ai.js#L16) |
+| Goal-based planning | Trace an emergency route through preconditions, actions and effects. | [`plan()`](public/ai.js#L48) |
+| Constraint satisfaction | Allocate green time within a cycle budget and enforce clearance before switching. | [`schedule()`](public/ai.js#L56), [`safety()`](public/engine.js#L26) |
+| Knowledge representation and reasoning | Follow forward chaining and a cycle-safe backward proof from an observed emergency to priority. | [`infer()`](public/ai.js#L75) |
+| Probabilistic reasoning | Fit a naïve Bayes model on synthetic samples and estimate a congestion class. | [`fitBayes()`](public/ai.js#L95), [`predict()`](public/ai.js#L102) |
+| Supervised learning | Fit a CART decision tree to simulated phase requests and classify a new observation. | [`tree()`](public/ai.js#L113), [`classify()`](public/ai.js#L128) |
+| Adversarial search | Compare minimax with and without alpha-beta pruning in the algorithm lab. | [`game()`](public/ai.js#L134) |
+| Monte Carlo tree search | Follow node selection, simulated rollouts and value updates in the lab. | [`monte()`](public/ai.js#L148) |
+| Reinforcement learning | Learn when to hold or switch a signal using local traffic measurements. | [`trainEpisode()`](public/engine.js#L282), [`update()`](public/ai.js#L130) |
+
+**How the reward works.** Every four simulated seconds, each junction counts the vehicles it served during that interval. It earns credit for these crossings and reductions in its queue and longest wait. Its remaining queue, share of stopped vehicles, unsafe switch requests and excessive waits reduce the reward. The junctions share a Q-table. Each episode averages 240 updates across 12 junctions and 20 decisions.
+
+**Data sources.** The GitHub Pages demo runs the simulation in your browser and stores sessions locally. The optional Cloudflare deployment adds shared results and server-backed data services. The vehicle movements are simulated, and the 2025 city traffic figures are historical. Do not connect this educational model to traffic infrastructure.
 
 ---
 
@@ -25,7 +44,7 @@ Office rush increases east–west demand for 150 seconds and then returns to the
 ## Deploy the complete app from GitHub
 
 1. In [Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), connect [the GitHub repository](https://github.com/shanmukha-belide-pixel/TrafficSense-AI). Choose the repository root and production branch `main`. Use the Worker name `trafficsense-ai` from `wrangler.jsonc`.
-2. Use Node.js 24 with zip installed. Set the build command to `node check.mjs && node --test tests.mjs data-tests.mjs real-tests.mjs street-tests.mjs && node build.mjs` and deploy with `npx wrangler@4 deploy`. Only deploy trusted branches. Never commit API tokens.
+2. Use Node.js 24 with zip installed. Set the build command to `npm run verify` and deploy with `npx wrangler@4 deploy`. Only deploy trusted branches. Never commit API tokens.
 3. The configuration requests [automatic D1 provisioning](https://developers.cloudflare.com/workers/wrangler/configuration/#automatic-provisioning) for the DB binding. The first database request creates the three tables if missing. After the first deployment, record the assigned database ID in the D1 entry in wrangler.jsonc to pin later deployments to the same database. If you already have a dedicated database, specify its ID before deploying.
 4. Check that the published root opens the home screen and that `/api/city?city=hyderabad` returns a profile. Save a simulation run and check it after refreshing.
 
@@ -44,8 +63,10 @@ python3 -m http.server 8080 --directory public
 Open http://localhost:8080 in a browser. Direct file URLs can block JavaScript modules. To update the source archive after editing the application, run the following commands from the project directory.
 
 ```sh
-node build.mjs
+npm run build
 ```
+
+The build creates a standalone source download in `public/TrafficSense-AI.zip` and a separate Worker module in `dist/server/index.js`. The Worker excludes ZIP files.
 
 ## Real data
 
@@ -97,11 +118,10 @@ Street geometry uses © OpenStreetMap contributors under ODbL via https://overpa
 
 ## Verify
 
-With Node.js 24 installed, run both checks from the project folder.
+Use Node.js 24 or later and the `zip` command. The project has no npm dependencies. To run the UI checks, tests, build and Worker syntax check together, run the following command.
 
 ```sh
-node --test tests.mjs data-tests.mjs street-tests.mjs real-tests.mjs
-node check.mjs
+npm run verify
 ```
 
 The suites include map projection, route monitoring, street geometry extraction, simulated delays, selection of a detour and weather persistence. The first suite covers signal clearance and spacing, ten scenarios, emergency priority and replanning, search correctness, constraints, inference, Bayesian normalization, tree learning, game search, seeded comparisons and Q-table updates. The second uses lightweight DOM and drawing stubs to check template output, selected controls, each lab mode and storage serialization. It does not assess browser rendering, real input events or responsive layouts.

@@ -10,7 +10,7 @@ globalThis.getComputedStyle=()=>({getPropertyValue:()=> '#012345'})
 globalThis.Path2D=class{moveTo(){} bezierCurveTo(){} lineTo(){} closePath(){}}
 const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),measureText:()=>({width:70}),createRadialGradient:()=>({addColorStop(){}})},{get:(t,k)=>t[k]||(()=>{})})
 const elements={},events={},timers=[]
-const el=id=>elements[id]??={innerHTML:'',dataset:{},replaceChildren(frame){this.firstChild=frame},classList:{add(){},toggle(){},remove(){}},getContext:()=>ctx,clientWidth:700,clientHeight:420,close(){},showModal(){},querySelector(){},querySelectorAll(){return []},nextElementSibling:{style:{}},scrollIntoView(){},lastElementChild:{scrollIntoView(){}}}
+const el=id=>elements[id]??={innerHTML:'',dataset:{},setAttribute(k,v){this[k]=v},replaceChildren(frame){this.firstChild=frame},classList:{add(){},toggle(){},remove(){}},getContext:()=>ctx,clientWidth:700,clientHeight:420,close(){},showModal(){},querySelector(){},querySelectorAll(){return []},nextElementSibling:{style:{}},scrollIntoView(){},lastElementChild:{scrollIntoView(){}}}
 globalThis.document={body:el('body'),addEventListener:(k,v)=>events[k]=v,querySelector:k=>['#page','#sidebar','#header','#clock','#dialog','#toast'].includes(k)||el('#page').innerHTML.includes('id="'+k.slice(1)+'"')?el(k):null,querySelectorAll:()=>[],createElement:()=>el('canvas')}
 globalThis.setInterval=(f,t)=>{timers.push(f);return timers.length}
 globalThis.clearInterval=()=>{}
@@ -49,6 +49,11 @@ assert.match(el('#page').innerHTML,/Seed 43/)
 assert.equal(store.get('ts2.current'),previousRun)
 visit('home')
 assert.match(el('#page').innerHTML,/id="home3d"/)
+assert.equal(el('#homeMotion')['aria-label'],'Pause 3D simulation')
+click('homeMotion')
+assert.equal(el('#homeMotion')['aria-label'],'Play 3D simulation')
+click('homeMotion')
+assert.equal(el('#homeMotion')['aria-label'],'Pause 3D simulation')
 for(let k=0;k<4;k++)timers[0]()
 assert.equal(store.get('ts2.current'),previousRun)
 click('pickCity:mumbai')

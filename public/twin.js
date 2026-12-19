@@ -111,7 +111,8 @@ export function twinFrame(sim,focus,running,now,bearings=null,city=sim.cfg.city|
  c.setTransform(1,0,0,1,0,0)
  c.drawImage(backplate,0,0)
  c.setTransform(dpr,0,0,dpr,0,0)
- if(running)animTime+=Math.min(100,now-lastTime)*sim.cfg.speed
- lastTime=now;frameKey=tick
- cityVehicles(c,w,h,viewZoom,sim,focus,showLabels,now,animTime,bearings,foreground,district)
+ if(running&&!options?.canvas)animTime+=Math.max(0,Math.min(100,now-lastTime))*sim.cfg.speed
+ if(!options?.canvas)lastTime=now
+ frameKey=tick
+ cityVehicles(c,w,h,viewZoom,sim,focus,showLabels,now,options?.canvas?now:animTime,bearings,foreground,district)
 }

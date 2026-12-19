@@ -220,3 +220,53 @@ test('Comparison is reproducible and the result changes with arrival demand',asy
  assert.equal(run(42),initial)
  assert.notEqual(run(43),initial)
 })
+
+test('Backward chaining rejects cycles but still checks alternative proofs',()=>{
+ const cycle=[['B','A'],['A','B'],['A','A']]
+ const result=infer([],'A',cycle)
+ assert.equal(result.ok,false)
+ assert.deepEqual(result.facts,[])
+ assert(result.proof.some(step=>step.startsWith('Skip cycle')))
+ const alternate=infer(['Emergency'],'A',[...cycle,['Emergency','B']])
+ assert(alternate.ok&&alternate.facts.includes('A'))
+ assert.equal(infer(['A'],'A',cycle).ok,true)
+})
+
+test('Training counts local junction crossings without retaining dashboard events',()=>{
+ const lite=new City(defaults,{},true).run(100)
+ const full=new City(defaults).run(100)
+ assert.deepEqual(lite.signals.map(s=>s.served),full.signals.map(s=>s.served))
+ assert(lite.signals.every(s=>s.served>0&&!s.passes))
+ const {trace}=trainEpisode(defaults,{},190)
+ assert.equal(trace.length,20)
+ assert(trace.some(t=>t.served>0)&&trace.some(t=>t.served===0))
+ for(const [i,t] of trace.entries()){
+  if(i)assert.equal(t.servedBefore,trace[i-1].servedBefore+trace[i-1].served)
+  assert(t.stoppedShare>=0&&t.stoppedShare<=1)
+  const local=t.served+(t.q-t.queue)+.1*(t.w-t.wait)-.12*t.queue-t.stoppedShare
+  assert.equal(t.r,local-(t.invalid?2:0)-(t.wait>defaults.wait?3:0))
+ }
+})
+
+test('The preview clock cannot move vehicles in a saved lab session',async()=>{
+ const {captureCars,vehiclePositions}=await import('./public/motors.js')
+ const lab=new City().run(180),home=new City().run(276)
+ captureCars(lab,5,1000,0)
+ lab.run(1)
+ const before=vehiclePositions(lab,5,400).map(c=>c.front)
+ captureCars(home,5,1000,0)
+ home.run(1)
+ assert.deepEqual(vehiclePositions(lab,5,400).map(c=>c.front),before)
+ assert.notDeepEqual(vehiclePositions(home,5,0).map(c=>c.front),vehiclePositions(home,5,600).map(c=>c.front))
+})
+
+test('AI Concepts Mapping links point to the named source declarations',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const read=path=>readFileSync(path,'utf8').split(/\r?\n/)
+ const links=[...read('README.md').join('\n').matchAll(/\[`(\w+)(?:\(\))?`\]\((public\/(?:engine|ai)\.js)#L(\d+)\)/g)]
+ assert(links.length>=16)
+ for(const [,name,path,line] of links){
+  const declaration=read(path)[Number(line)-1].trim().replace(/^export (?:function|class) /,'')
+  assert.equal(declaration.split(/[({ ]/)[0],name,path+' line '+line)
+ }
+})

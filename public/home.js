@@ -16,7 +16,8 @@ export function homePage(city){
   '<img src="preview-'+city+'.webp" alt="" width="1200" height="760" fetchpriority="high">'+
   '<canvas id="home3d" aria-label="Live 3D traffic simulation at '+district+'"></canvas>'+
   '<button type="button" class="previewHit" data-action="homeJunction" aria-label="Open the simulated junction at '+district+'">'+
-  '<span class="previewLabel">'+ic('CirclePlay')+'<span><small><i class="liveDot"></i>3D simulation</small><strong>'+district+'</strong></span>'+ic('ChevronRight')+'</span></button></div></section>'
+  '<span class="previewLabel"><span><small><i class="liveDot"></i>3D simulation</small><strong>'+district+'</strong></span>'+ic('ChevronRight')+'</span></button>'+
+  '<button id="homeMotion" type="button" data-action="homeMotion" aria-label="Pause 3D simulation"></button></div></section>'
  const figures=[['Average 10 km trip',minutes(p.seconds)],['Morning rush',minutes(p.amTime)],['Evening rush',minutes(p.pmTime)],['Average congestion',p.delay.toFixed(1)+'%']]
  const snapshot='<section class="card homeSnapshot"><div class="homeLocations" role="group" aria-label="Select a city">'+places+'</div>'+
   '<div class="homeSectionTitle"><h2>'+p.name+' · 2025 traffic</h2>'+btn('go:11','View charts','ChartColumn','link')+'</div>'+

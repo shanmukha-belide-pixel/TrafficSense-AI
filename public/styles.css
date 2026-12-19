@@ -528,7 +528,12 @@ body.mini{--side:72px}
 .previewLabel small{color:#e9faff;font-size:.78rem;display:inline-flex;align-items:center;gap:6px}
 .previewLabel .liveDot{width:7px;height:7px;border-radius:50%;background:#36dbab;box-shadow:0 0 8px #36dbab;display:inline-block}
 .previewLabel strong{font-size:1.08rem}
-.previewLabel svg:first-child{width:39px;height:39px;color:#70eaff;fill:#091729aa}
+.previewLabel{padding-left:54px}
+.homePaused .liveDot{background:#ced6e1;box-shadow:none}
+#homeMotion{position:absolute;bottom:19px;left:17px;width:46px;height:46px;background:#091729ba;border:0;border-radius:50%;color:#70eaff;padding:3px}
+#homeMotion svg{width:100%;height:100%}
+#homeMotion:hover{background:#091729;color:white}
+.homePreview button:focus-visible{outline:3px solid white}
 .previewLabel svg:last-child{margin-left:auto;width:24px;height:24px}
 @media(prefers-reduced-motion:no-preference){.homePreview img,#home3d{transition:transform .35s}.homePreview:hover img,.homePreview:hover #home3d{transform:scale(1.035)}}
 .homeSnapshot,.homeGuide{padding:clamp(16px,2vw,30px)}
@@ -556,7 +561,7 @@ body.mini{--side:72px}
  .homeLocations button{padding:6px 2px;font-size:.8rem;gap:4px}
  .welcomeCopy{padding:19px}.welcomeCopy .actions{width:100%}
  .welcomeCopy .actions button{padding:8px;gap:5px;flex:auto}
- .previewLabel{inset:auto 13px 11px}.homePreview{aspect-ratio:1.85}
+ .previewLabel{inset:auto 13px 11px}#homeMotion{left:10px;bottom:10px}.homePreview{aspect-ratio:1.85}
  .homeSnapshot dt{font-size:.76rem}.homeSectionTitle h2{font-size:.97rem}
 }
 /* Keep map and navigation controls reachable on narrow screens. */
