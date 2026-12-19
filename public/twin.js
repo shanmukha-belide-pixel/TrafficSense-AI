@@ -79,16 +79,17 @@ export function twinAction(a,i){
  if(a==='twinPlus'||a==='twinMinus')zoom=clamp(zoom+(a==='twinPlus'?.12:-.12),.78,1.52)
  frameKey=''
 }
-export function twinFrame(sim,focus,running,now,bearings=null,city=sim.cfg.city||'hyderabad',location=null){
- const canvas=$('#city3d')
+export function twinFrame(sim,focus,running,now,bearings=null,city=sim.cfg.city||'hyderabad',location=null,options=null){
+ const canvas=options?.canvas??$('#city3d')
  if(!canvas||document.hidden)return
  let w=canvas.clientWidth,h=canvas.clientHeight
  if(!w||!h)return
  const dpr=Math.min(2,globalThis.devicePixelRatio||1,2400/w)
  const wet=sim.cfg.weather!=='Clear'
  const area=location?.area??areaFor(focus),place=location?.place??0
- const sig=[city,area,place,focus,w,h,dpr,zoom,wet,bearings?.join()].join('/')
- const tick=[sig,focus,sim.time,labels,running].join('/')
+ const viewZoom=options?.zoom??zoom,showLabels=options?.labels??labels
+ const sig=[city,area,place,focus,w,h,dpr,viewZoom,wet,bearings?.join()].join('/')
+ const tick=[sig,focus,sim.time,showLabels,running].join('/')
  if(!running&&frameKey===tick&&canvas.width===Math.round(w*dpr)&&canvas===lastCanvas)return
  lastCanvas=canvas
  if(!backplate||sig!==signature){
@@ -100,7 +101,7 @@ export function twinFrame(sim,focus,running,now,bearings=null,city=sim.cfg.city|
   bg.setTransform(dpr,0,0,dpr,0,0)
   fg.setTransform(dpr,0,0,dpr,0,0)
   district=sceneFor(city,area,focus,place)
-  cityBackdrop(bg,w,h,zoom,wet,bearings,fg,district)
+  cityBackdrop(bg,w,h,viewZoom,wet,bearings,fg,district)
   signature=sig
  }
  if(canvas.width!==backplate.width||canvas.height!==backplate.height){
@@ -112,5 +113,5 @@ export function twinFrame(sim,focus,running,now,bearings=null,city=sim.cfg.city|
  c.setTransform(dpr,0,0,dpr,0,0)
  if(running)animTime+=Math.min(100,now-lastTime)*sim.cfg.speed
  lastTime=now;frameKey=tick
- cityVehicles(c,w,h,zoom,sim,focus,labels,now,animTime,bearings,foreground,district)
+ cityVehicles(c,w,h,viewZoom,sim,focus,showLabels,now,animTime,bearings,foreground,district)
 }

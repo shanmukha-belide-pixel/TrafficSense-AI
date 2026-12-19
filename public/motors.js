@@ -106,21 +106,22 @@ export function drawDiagram(view,sim,focus,labels=true,now=performance.now()){
  const xy=([lat,lon])=>[view.width/2+lon*111195*scale,view.height/2-lat*111195*scale]
  return drawCrossing({...view,scale,xy},schematic,sim,focus,labels,now)
 }
-let before=new Map(),stamp=0,span=0
+let before=new Map(),stamp=0,span=0,capturedSim=null
 export function captureCars(sim,focus,duration){
- before.clear();stamp=performance.now();span=duration
+ before.clear();capturedSim=sim;stamp=performance.now();span=duration
  for(let l of sim.all){
   if(l.i!==focus&&l.j!==focus)continue
   for(let v of l.cars)before.set(v.id,l.j===focus?v.p-l.len:v.p)
  }
 }
 export function vehiclePositions(sim,focus,now=performance.now(),range=95){
- const fraction=span?clamp((now-stamp)/span,0,1):1
+ const same=capturedSim===sim
+ const fraction=span&&same?clamp((now-stamp)/span,0,1):1
  const result=[]
  for(const l of sim.all){
   if(l.i!==focus&&l.j!==focus)continue
   for(const v of l.cars){
-   const target=l.j===focus?v.p-l.len:v.p,prior=before.get(v.id)??target
+   const target=l.j===focus?v.p-l.len:v.p,prior=same?(before.get(v.id)??target):target
    const front=prior+(target-prior)*fraction
    if(Math.abs(front)<range)result.push({v,front,d:l.d})
   }

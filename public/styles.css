@@ -516,16 +516,21 @@ body.mini{--side:72px}
 .welcomeCopy p{max-width:53ch;font-size:clamp(.93rem,1.05vw,1.09rem)}
 .welcomeCopy .actions{margin-top:5px}
 .welcomeCopy button{min-height:44px;padding-inline:18px}
-.homePreview{display:block;position:relative;isolation:isolate;min-height:310px;padding:0;background:var(--raised);border:0;border-radius:0;overflow:hidden;outline-offset:-4px;text-align:left}
-.homePreview img,.homePreview:after{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;z-index:-2}
-.homePreview:after{content:'';background:linear-gradient(0deg,#031225b8,transparent 47%);z-index:-1}
+.homePreview{position:relative;isolation:isolate;min-height:310px;background:var(--raised);overflow:hidden}
+.homePreview img,#home3d,.homePreview:after,.previewHit{position:absolute;width:100%;height:100%;inset:0}
+.homePreview img{object-fit:cover;z-index:-3}
+#home3d{display:block;z-index:-2}
+.homePreview:after{content:'';background:linear-gradient(0deg,#031225b8,transparent 47%);z-index:-1;pointer-events:none}
+.previewHit,.previewHit:hover{display:block;padding:0;min-height:0;background:transparent;border:0;border-radius:0;outline-offset:-4px;text-align:left}
+.previewHit:active{transform:none}
 .previewLabel{position:absolute;inset:auto 20px 20px;display:flex;align-items:center;gap:12px;color:white;text-shadow:0 1px 4px #061629}
 .previewLabel span{display:grid;gap:1px}
-.previewLabel small{color:#e9faff;font-size:.78rem}
+.previewLabel small{color:#e9faff;font-size:.78rem;display:inline-flex;align-items:center;gap:6px}
+.previewLabel .liveDot{width:7px;height:7px;border-radius:50%;background:#36dbab;box-shadow:0 0 8px #36dbab;display:inline-block}
 .previewLabel strong{font-size:1.08rem}
 .previewLabel svg:first-child{width:39px;height:39px;color:#70eaff;fill:#091729aa}
 .previewLabel svg:last-child{margin-left:auto;width:24px;height:24px}
-@media(prefers-reduced-motion:no-preference){.homePreview img{transition:transform .35s}.homePreview:hover img{transform:scale(1.035)}}
+@media(prefers-reduced-motion:no-preference){.homePreview img,#home3d{transition:transform .35s}.homePreview:hover img,.homePreview:hover #home3d{transform:scale(1.035)}}
 .homeSnapshot,.homeGuide{padding:clamp(16px,2vw,30px)}
 .homeLocations,.homeSectionTitle{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
 .homeLocations{border-bottom:1px solid var(--hair);padding-bottom:18px;margin-bottom:17px}

@@ -60,6 +60,7 @@ test('Home links all cities to their local preview and dated traffic figures',as
   assert(html.includes(p.places[0][0]))
   assert(html.includes(p.delay.toFixed(1)+'%'))
   for(const action of ['overviewTraffic','overviewSatellite','overviewRoutes','labOverview','homeJunction','sources'])assert(html.includes('data-action="'+action+'"'))
+  assert(html.includes('id="home3d"'))
   const image=html.match(/<img src="([^"]+)"/)[1]
   assert.equal(image,'preview-'+id+'.webp')
   const buffer=readFileSync('public/'+image)

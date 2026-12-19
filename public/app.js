@@ -1,7 +1,7 @@
 import {showcase,setDemoArea,mountShowcase,playFrame,leaveShowcase,demoAction} from './showcase.js'
 import {homePage} from './home.js'
 import {areaFor,focusFor} from './districts.js'
-import {profiles} from './profiles.js'
+import {profiles,cityConfig} from './profiles.js'
 import {roadCharts,refreshRoadCharts,changeChartMode} from './road-charts.js'
 import {twinPanel,twinUpdate,twinAction,twinFrame} from './twin.js'
 import {realStage,geographicChange,geographicAction,mountReal,unmountReal,refreshReports,setRealLayer} from './real.js'
@@ -253,6 +253,18 @@ function settings(){
  return heading('Preferences save automatically in this browser.')+layout('two',panel('Environment',pad(trafficFields()+fields(field('Theme',sel('theme',['Dark','Light'],sim.cfg.theme)),field('Seed for next reset',input('seed',sim.cfg.seed,1,999999)))+check('notify','Activity notifications',sim.cfg.notify))),panel('Signal controller',pad(timingFields()+info('Requests are reviewed once per simulated second. Fairness limits apply to pending phases. Vehicles may wait longer when roads are blocked or queues are full.'))),panel('Search parameters',pad(fields(field('Depth limit',input('limit',sim.cfg.limit,1,12)),field('Beam width',input('width',sim.cfg.width,1,12))))),panel('Learning parameters',pad(learningFields())))+panel('Saved scenarios',pad(actions(btn('saveScenario','Save current scenario','Save'))+custom.map((v,i)=>row('<b>'+esc(v.name)+'</b>'+actions(btn('custom:'+i,'Replay','Play')+btn('delete:'+i,'','Trash2','danger','Delete scenario')))).join('')))+box(row(btn('wipe','Reset local application data','Trash2','danger')+info('Remove all saved sessions, policies, preferences and scenarios.')))
 }
 function home(){return homePage(cityID())}
+const homeSims=new Map(),homeFocus=focusFor(0),homeLoc={area:0,place:0}
+const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
+function homeSim(city=cityID()){
+ let s=homeSims.get(city)
+ if(!s){s=new City(cityConfig(city,'daily',defaults),{},true).run(180);homeSims.set(city,s)}
+ return s
+}
+function paintHome(now=performance.now()){
+ const canvas=$('#home3d')
+ if(!canvas)return
+ twinFrame(homeSim(),homeFocus,!reducedMotion(),now,null,cityID(),homeLoc,{canvas,zoom:1,labels:false})
+}
 function architecture(){return panel('System architecture',pad(steps(['Traffic environment','Vehicle detection','Shared state','Coordinator','Planning & prediction','Safety controller','Signal actions','Feedback & learning'])+info('The coordinator checks phase requests against emergency needs and fairness limits. Safe transitions update vehicle movement, producing the next observations.')))}
 function about(){return heading('Multi-agent intelligent traffic management, route optimization and predictive control.')+box(stack('<h2>TrafficSense AI</h2><p>Smarter Signals. Safer Roads. Better Cities.</p>'+info('The Command Center offers Waze traffic reports, OpenStreetMap geography, Sentinel-2 and NASA imagery, NOAA airport observations and historical TomTom city figures. The optional TomTom key enables current road speeds and traffic-aware route comparisons. Live Simulation presents a modelled 3D junction with simulated sensor readings. Street view shows one 3D simulation for the selected area. Approach angles use available road data. Buildings, lanes and vehicles are modelled. The 12-junction view shows the complete simulated network. Vehicle positions, movement and signal timings are simulated. It has no connection to signal infrastructure. The first session begins after a five-minute simulated warm-up. Forecast training data are synthetic.')+info('Vehicles travel along straight corridors. Emergency vehicles can turn along planned routes. Occupied intersections hold all red until clear. Closures stop new entries while vehicles already on the road can leave. Map traffic colors combine occupancy and stopped vehicles. The congestion percentage is the share currently stopped.')+info('The model integrates four motion steps per simulated second. Time counters in the log denote simulation time. Detection, safety checks and optional agents share browser memory. Session snapshots and training results stay in local storage. City profiles, weather history and comparison runs use a hosted SQLite database.')))+architecture()+panel('Source and documentation',pad(info('The download includes this web app, setup instructions and automated tests. You can run it locally without an API key.')+'<a class="link" href="TrafficSense-AI.zip" download>'+ic('Download')+'Download TrafficSense-AI.zip</a>'))+panel('Using the simulator',pad(info('Open Live Simulation to change arrivals, weather and control mode. In Route Optimization, click two junctions and start the search. Use Analytics to run equal-seed comparisons or download results.')+actions(goto(2,'Launch Simulation','Play','primary')+goto(10,'Algorithm Lab','FlaskConical'))))}
 function refreshCharts(){
@@ -293,6 +305,11 @@ function render(){
  else mountCity()
  startStreets(sim,focus,run)
  refreshRoadCharts(cityID(),false,screen===2&&(useTwin||useStreets)?areaFor(focus):null)
+ if(screen===0&&$('#home3d')){
+  const s=homeSim()
+  if(!reducedMotion()){captureCars(s,homeFocus,1000);s.run(1)}
+  paintHome(performance.now())
+ }
  if(screen===2&&$('#city3d'))twinFrame(sim,focus,run,performance.now(),streetBearings(),cityID(),streetLocation())
  if($('#network'))attach($('#network'),i=>{
  if(screen===4){watched=null;if(picking==='start'){source=i;picking='end'}else{dest=i;picking='start'}clearRoute();render();return}
@@ -525,20 +542,29 @@ document.addEventListener('keydown',e=>{
   captureCars(sim,focus,0);render()
  }
 })
-window.onhashchange=navigate;window.onresize=()=>{if(innerWidth<=1120)document.body.classList.remove('mini');paint();refreshCharts()}
+window.onhashchange=navigate;window.onresize=()=>{if(innerWidth<=1120)document.body.classList.remove('mini');if(screen===0&&$('#home3d'))paintHome();paint();refreshCharts()}
 window.onpagehide=snapshot;document.addEventListener('keydown',e=>{if(e.key==='Escape'){const expand=$('.expanded [data-action="expand"]');if(expand)expand.innerHTML=ic('Maximize');$('.expanded')?.classList.remove('expanded');document.body.classList.remove('open');paint()}})
 navigate()
 if(recovered)toast('The previous simulation could not be restored. A new run has started with your preferences.',true)
-let elapsed=0
-setInterval(()=>{clock();if(!run||!inLab())return;elapsed+=sim.cfg.speed/4;let n=Math.floor(elapsed);if(n){elapsed-=n;if($('#network'))track(sim,Math.max(250,1000/sim.cfg.speed));if(screen===2&&(useTwin||useStreets))captureCars(sim,focus,Math.max(250,1000/sim.cfg.speed));sim.run(n);refresh()}},250)
+let elapsed=0,homeElapsed=0
+setInterval(()=>{
+ clock()
+ if(screen===0&&$('#home3d')&&!document.hidden&&!reducedMotion()){
+  homeElapsed=(homeElapsed+1)%4
+  if(homeElapsed===0){const s=homeSim();captureCars(s,homeFocus,1000);s.run(1)}
+  return
+ }
+ if(!run||!inLab())return;elapsed+=sim.cfg.speed/4;let n=Math.floor(elapsed);if(n){elapsed-=n;if($('#network'))track(sim,Math.max(250,1000/sim.cfg.speed));if(screen===2&&(useTwin||useStreets))captureCars(sim,focus,Math.max(250,1000/sim.cfg.speed));sim.run(n);refresh()}
+},250)
 let lastPaint=0
 function animate(now){
  if(now-lastPaint>32){
   if(screen===14){playFrame(now);lastPaint=now}
-  const twin=screen===2&&$('#city3d'),streets=$('#streets')
+  const homeTwin=screen===0&&$('#home3d')&&!reducedMotion(),twin=screen===2&&$('#city3d'),streets=$('#streets')
+  if(homeTwin)paintHome(now)
   if(twin)twinFrame(sim,focus,run,now,streetBearings(),cityID(),streetLocation())
   if(streets)drawStreets(now)
-  if(twin||streets)lastPaint=now
+  if(homeTwin||twin||streets)lastPaint=now
  }
  if(now-lastPaint>54&&$('#network')&&(run||view.zoom>1)&&screen!==4){paint();lastPaint=now}
  requestAnimationFrame(animate)
