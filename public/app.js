@@ -8,7 +8,7 @@ import {realStage,geographicChange,geographicAction,mountReal,unmountReal,refres
 import {configureMap,geoAction} from './geo.js'
 import {scenarioLab} from './cities.js'
 import {watchStage,startStreets,streetAction,streetChange,streetView,streetLocation,streetBearings,drawStreets} from './streets.js'
-import {inspectPath,segmentName} from './detours.js'
+import {inspectPath,segmentName,recommendBestRoute} from './detours.js'
 import {captureCars} from './motors.js'
 import {cityID,changeMode} from './cities.js'
 import {citySelect,cityMode,viewToggle,changeCity,simulationCityPresets,fromPreset,cityDashboard,mountCity,refreshCity,selectTrial,areaSelect,cityAction} from './cities.js'
@@ -17,7 +17,7 @@ import {City,defaults,scenario,scenarios,agentInfo,axes,types,trainEpisode,compa
 import {view,track,resetView,zoom,draw,attach,remaining} from './map.js'
 import {$,$$,esc,ic,btn,badge,chip,row,actions,stack,info,box,bar,panel,pad,layout,sel,field,fields,input,range,check,nodes,roadList,table,record,stats,pct,live,legend,node,steps,format,duration,chart,spark,plot} from './ui.js'
 import {lab,labAction,labChange,labDraw,stopLab} from './lab.js'
-let reportLab=false,useTwin=true,useStreets=true,watched=null,advice=null,adviceAt=-1,previousAlert=''
+let reportLab=false,useTwin=true,useStreets=true,watched=null,advice=null,adviceAt=-1,previousAlert='',lastAdvisorKey=''
 const pages=[
  ['Home','House'],['Command Center','LayoutDashboard'],['Live Simulation','Map'],['AI Agents','Bot'],['Route Optimization','Route'],['Signal Scheduling','TrafficCone'],['Emergency Control','Siren'],['Knowledge & Logic','BrainCircuit'],['Traffic Prediction','ChartNoAxesCombined'],['Reinforcement Learning','GraduationCap'],['AI Algorithm Lab','FlaskConical'],['Analytics & Reports','ChartColumn'],['Settings','Settings'],['About','Info'],['Signal comparison','ArrowRightLeft']]
 const slug=i=>pages[i][0].toLowerCase().replace(/ & /g,'-').replaceAll(' ','-')
@@ -42,7 +42,7 @@ function snapshot(){
 function restore(s){
  let {lanes,agents,g,run:running,laneVersion,...rest}=s
  if(!Array.isArray(lanes)||lanes.length!==sim.all.length||!lanes.every(Array.isArray)||
-    !Array.isArray(agents)||agents.length!==sim.agents.length||rest.signals?.length!==sim.signals.length||
+    !Array.isArray(agents)||agents.length<9||agents.length>sim.agents.length||rest.signals?.length!==sim.signals.length||
     !['missions','history','samples','pending','records','events','evaluations'].every(k=>Array.isArray(rest[k]))||
     !rest.totals||!Number.isFinite(rest.time)||!Object.keys(sim.g).every(k=>g?.[k]))throw Error('Incomplete session')
  Object.assign(sim,rest);run=running!==false
@@ -57,7 +57,7 @@ function restore(s){
   const lane=sim.all.find(l=>l.road===edge)
   if(lane.len!==edge.length&&!sim.resizeRoad(k,edge.length))edge.length=lane.len
  }
- sim.agents.forEach((a,i)=>Object.assign(a,agents[i]))
+ sim.agents.forEach((a,i)=>{if(agents[i])Object.assign(a,agents[i])})
  sim.rng=random(s.randomState??cfg.seed);sim.scan()
 }
 import {random} from './ai.js'
@@ -101,9 +101,10 @@ function cards(){
  }))
 }
 function mapPanel(kind='city'){
-
- let routeMode=kind==='route',detail=kind==='detail',title=routeMode?'Route network':detail?'Intersection simulator':kind==='em'?'Emergency corridor':'Live Traffic Map'
- return panel(title,'<div class="mapbox"><canvas id="network" aria-label="Interactive traffic map with twelve junctions"></canvas><div class="zoom">'+btn('zoomIn','','Plus','','Zoom in')+btn('zoomOut','','Minus','','Zoom out')+btn('fit','','LocateFixed','','Fit network')+'</div><div class="mapkey">'+(routeMode?'<span><i class="purple"></i>Explored</span><span><i class="amber"></i>Frontier</span><span><i class="cyan"></i>Route</span>':'<span><i class="green"></i>Low</span><span><i class="amber"></i>Moderate</span><span><i class="red"></i>High</span>')+'</div><div id="selection"></div></div>',actions((detail?btn('streetJunction','Street view','Map'):'')+(!routeMode&&!detail?btn('layers','<span class="hide-phone">Layers</span>','Layers','','Map layers'):'')+btn('expand','','Maximize','ghost','Toggle full screen')),routeMode?'Route':'Map','mapcard '+(detail||routeMode||kind==='em'?'bigmap':''))
+ let routeMode=kind==='route',detail=kind==='detail',title=routeMode?'Route network · '+esc(profiles[cityID()].name):detail?'Intersection simulator':kind==='em'?'Emergency corridor':'Live Traffic Map'
+ const tiles=routeMode?'<div class="geoTiles"></div>':'',attr=routeMode?'<div class="attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>':''
+ const legendHtml=routeMode?'<span><i class="purple"></i>Explored</span><span><i class="amber"></i>Frontier</span><span><i class="cyan"></i>Selected route</span><span><i class="green"></i>AI best path</span>':'<span><i class="green"></i>Low</span><span><i class="amber"></i>Moderate</span><span><i class="red"></i>High</span>'
+ return panel(title,'<div class="mapbox'+(routeMode?' realMap':'')+'">'+tiles+'<canvas id="network" aria-label="Interactive traffic map with twelve junctions"></canvas><div class="zoom">'+btn('zoomIn','','Plus','','Zoom in')+btn('zoomOut','','Minus','','Zoom out')+btn('fit','','LocateFixed','','Fit network')+'</div><div class="mapkey">'+legendHtml+'</div><div id="selection"></div>'+attr+'</div>',actions((detail?btn('streetJunction','Street view','Map'):'')+(!routeMode&&!detail?btn('layers','<span class="hide-phone">Layers</span>','Layers','','Map layers'):'')+btn('expand','','Maximize','ghost','Toggle full screen')),routeMode?'Route':'Map','mapcard '+(detail||routeMode||kind==='em'?'bigmap':''))
 }
 function feedRows(events,verbose=false){
  return events.map(e=>{let [name,,,icon,col]=agentInfo[e.id]
@@ -125,7 +126,7 @@ function evaluated(){
  let e=sim.evaluations;return e.length?(100*e.filter(v=>v.actual===v.y).length/e.length).toFixed(1)+'%':'Pending'
 }
 function overview(){
- return stats([['Avg. journey',format(sim.totals.journey/(sim.totals.done||1))+' s'],['Active signals',sim.signals.length],['Emergency vehicles',sim.obs.emergency],['Active agents',sim.agents.filter(a=>a.enabled).length+'/9'],['Forecast accuracy',evaluated()]])
+ return stats([['Avg. journey',format(sim.totals.journey/(sim.totals.done||1))+' s'],['Active signals',sim.signals.length],['Emergency vehicles',sim.obs.emergency],['Active agents',sim.agents.filter(a=>a.enabled).length+'/'+sim.agents.length],['Forecast accuracy',evaluated()]])
 }
 function flowPanel(){
  return panel('Traffic Flow',pad(legend([['Vehicles entered','cyan'],['Vehicles processed','purple']]))+chart('flow'),sel('window',[[60,'Last minute'],[300,'Last 5 min'],[900,'Last 15 min']],historyWindow,'Traffic flow interval'),'Activity')
@@ -141,9 +142,13 @@ function trafficFields(){
  let c=sim.cfg
  return fields(field('Simulation speed',sel('speed',speedOptions,c.speed)),field('Weather',sel('weather',weathers,c.weather)))+'<h3>Arrivals per lane / min</h3>'+fields(...['Northbound','Eastbound','Southbound','Westbound'].map((n,i)=>range('rate'+i,n,c.rates[i],0,55)))+check('peak','Peak-hour arrivals',c.peak)
 }
+const placeName=i=>profiles[cityID()]?.places?.[areaFor(i)]?.[0]||''
+const placeLabel=i=>placeName(i)?junction(i)+' · '+placeName(i):junction(i)
+const namedNodes=()=>ids.map(i=>[i,placeLabel(i)])
+const namedRoads=()=>Object.values(sim.g).map(e=>[key(e.i,e.j),placeLabel(e.i)+' – '+placeLabel(e.j)])
 function roadControl(edit=false){
  let e=sim.g[road]
- return field('Road segment',sel('road',roadList(sim.g),road))+(edit?fields(field('Distance (m)',input('length',e.length,100,600)),field('Added congestion (%)',input('extra',e.extra,0,100))):'')+actions(btn('block',e.blocked?'Unblock road':'Block road','CircleStop',e.blocked?'primary':'')+btn('accident',e.accident?'Clear accident':'Add accident','TriangleAlert',e.accident?'primary':''))+info(blocked(e)?'Closed in both directions. New traffic waits upstream and routes exclude this segment.':'Open in both directions.')
+ return field('Road segment',sel('road',screen===4?namedRoads():roadList(sim.g),road))+(edit?fields(field('Distance (m)',input('length',e.length,100,600)),field('Added congestion (%)',input('extra',e.extra,0,100))):'')+actions(btn('block',e.blocked?'Unblock road':'Block road','CircleStop',e.blocked?'primary':'')+btn('accident',e.accident?'Clear accident':'Add accident','TriangleAlert',e.accident?'primary':''))+info(blocked(e)?'Closed in both directions. New traffic waits upstream and routes exclude this segment.':'Open in both directions.')
 }
 function manual(){
  return fields(field('Junction',sel('focus',nodes,focus)),field('Request green',sel('manual',[[-1,'Automatic'],[0,'North–South'],[1,'East–West']],sim.signals[focus].manual??-1)))+info('A manual request switches to manual control. Minimum green, clearance, emergency and fairness checks stay active.')
@@ -168,14 +173,40 @@ function agentCard(a){
 function agentPage(){
  return heading('Shared observations and decisions from the multi-agent coordinator.',controls(),'AI Agents',true)+live('agents',layout('grid',...sim.agents.map(agentCard)))+panel('Communication log',pad(live('events',feedRows(sim.events.slice(0,15),true))))
 }
-function pathFields(){return fields(field('Origin',sel('source',nodes,source)),field('Destination',sel('destination',nodes,dest)))}
+function pathFields(){return fields(field('Origin',sel('source',namedNodes(),source)),field('Destination',sel('destination',namedNodes(),dest)))}
 function resultBlock(){
- if(!route)return info('Cyan shows the monitored path. Green marks a detour when available. Choose endpoints and start a search to compare another algorithm.')
+ if(!route)return info('Cyan marks the selected route. Green marks AG-10 Route Advisor’s best route from initial to final path. Choose junctions or click Start to animate a search.')
  let r=route,done=frame>=r.trace.length,s=r.trace[frame-1]
- return stack(row(badge(done?r.p.length?'Route found':'No solution':'Exploring',done&&!r.p.length?'red':'cyan')+'<small>'+frame+' / '+r.trace.length+' expansions</small>')+stats([['Distance',done&&r.p.length?r.l+' m':'—'],['Time / cost',done&&r.p.length?format(r.c)+' s':'—'],['Visited',new Set(r.trace.slice(0,frame).map(v=>v.i)).size],['Execution',r.ms.toFixed(3)+' ms']])+(done&&r.p.length?steps(r.p.map(junction)):'')+info('Traversal • '+r.trace.slice(0,frame).map(t=>junction(t.i)).join(' → '))+info('Frontier • '+(s?.frontier.map(junction).join(', ')||'Empty'))+info([2,6].includes(r.alg)?'Minimum travel time under the current weights. A* uses grid distance × the cheapest edge, a lower bound.':'This method does not guarantee the lowest travel time.')+info('Each edge costs distance / 12 m/s, adjusted for congestion and weather. Results use the network at search time.'))
+ return stack(row(badge(done?r.p.length?'Route found':'No solution':'Exploring',done&&!r.p.length?'red':'cyan')+'<small>'+frame+' / '+r.trace.length+' expansions</small>')+stats([['Distance',done&&r.p.length?r.l+' m':'—'],['Time / cost',done&&r.p.length?format(r.c)+' s':'—'],['Visited',new Set(r.trace.slice(0,frame).map(v=>v.i)).size],['Execution',r.ms.toFixed(3)+' ms']])+(done&&r.p.length?steps(r.p.map(placeLabel)):'')+info('Traversal • '+r.trace.slice(0,frame).map(t=>placeLabel(t.i)).join(' → '))+info('Frontier • '+(s?.frontier.map(placeLabel).join(', ')||'Empty'))+info([2,6].includes(r.alg)?'Minimum travel time under the current weights. A* uses grid distance × the cheapest edge, a lower bound.':'This method does not guarantee the lowest travel time.')+info('Each edge costs distance / 12 m/s, adjusted for congestion and weather. Results use the network at search time.'))
 }
 function routeComparison(){
  return compareRoutes.length?panel('Search comparison',table(['Method','Result','Distance','Travel cost','Expanded','Compute'],compareRoutes.map(r=>[algorithms[r.alg],r.p.length?'Found':'Unreachable',r.p.length?r.l+' m':'—',r.p.length?format(r.c)+' s':'—',r.trace.length,r.ms.toFixed(3)+' ms']))):''
+}
+function getRouteAdvice(logDecision=false){
+ const selectedPath=route?.p?.length>=2&&route.p[0]===source&&route.p.at(-1)===dest?route.p:watched
+ const rec=recommendBestRoute(sim.g,source,dest,selectedPath,sim.cfg.weather)
+ const advisor=sim.agents[9]
+ if(!rec||!advisor?.enabled)return rec
+ const sig=cityID()+':'+source+'->'+dest+':'+rec.initialPath.join('-')+'=>'+rec.bestPath.join('-')+':'+Math.round(rec.bestCost*10)+':'+Math.round(rec.initialCost*10)
+ if(logDecision&&lastAdvisorKey!==sig){
+  lastAdvisorKey=sig
+  const fromName=placeLabel(source),toName=placeLabel(dest)
+  const bestText=rec.bestPath.map(placeLabel).join(' → ')
+  const decision=!rec.bestPath.length?'No open route from '+fromName+' to '+toName:rec.matchesSelected?'Selected path is optimal ('+format(rec.bestCost)+' s)':'Suggest '+bestText
+  const why=!rec.bestPath.length?'All corridors from initial to final path are blocked':rec.matchesSelected?'Matches lowest weighted A* time under current traffic':rec.initialBlocked?'Selected path is closed; rerouting around blockage':rec.saving>0?'Saves '+format(rec.saving)+' s vs selected path':'Lowest weighted travel time ('+format(rec.bestCost)+' s)'
+  advisor.run(sim,fromName+' → '+toName,()=>[decision,why,rec.bestPath.length?bestText:'Wait for corridor clearance'])
+ }
+ return rec
+}
+function advisorPanel(){
+ const advisor=sim.agents[9]
+ if(!advisor?.enabled)return box(stack('<div class="between">'+row(chip('Navigation','amber')+'<h3>Route Advisor · AG-10</h3>')+badge('Disabled','amber',true)+'</div>'+info('Enable AG-10 Route Advisor to compare your selected path with the fastest weighted route from origin to destination.')+actions(btn('toggle:9','Enable AG-10','Navigation','primary')+btn('inspect:9','Agent log','Bot'))),'watchCard advisorCard')
+ const rec=getRouteAdvice(true)
+ if(!rec)return box(stack('<div class="between">'+row(chip('Navigation','green')+'<h3>Route Advisor · AG-10</h3>')+badge('Standby','cyan',true)+'</div>'+info('Choose distinct Origin and Destination junctions so AG-10 can suggest the best route from initial to final path.')),'watchCard advisorCard')
+ const tag=!rec.bestPath.length?badge('No open path','red',true):rec.matchesSelected?badge('Optimal route','green',true):badge('Better path found','amber',true)
+ const summary=!rec.bestPath.length?'All corridors between '+placeLabel(rec.from)+' and '+placeLabel(rec.to)+' are blocked.':rec.matchesSelected?(rec.nextBest?'Selected path is already the quickest route ('+format(rec.bestCost)+' s). Next-best backup takes '+format(rec.nextBest.c)+' s.':'Selected path matches the fastest AI route under current congestion and weather ('+format(rec.bestCost)+' s).'):rec.initialBlocked?'The selected path is blocked'+(rec.hot?' at '+placeLabel(rec.hot.i)+' – '+placeLabel(rec.hot.j):'')+'. Follow the AI best path to reach '+placeLabel(rec.to)+'.':'Following the AI best path saves '+format(rec.saving)+' s compared to the selected path'+(rec.hot?' by bypassing congestion at '+placeLabel(rec.hot.i)+' – '+placeLabel(rec.hot.j):'')+'.'
+ const rowHtml=(labelText,nodes,costVal,distVal,cl)=>'<div class="watched '+cl+'"><div><small class="bestMeta">'+labelText+'</small><b>'+(nodes.length?nodes.map(placeLabel).join(' → '):'Unavailable')+'</b></div><span>'+(Number.isFinite(costVal)?format(costVal)+' s · '+distVal+' m':'Closed')+'</span></div>'
+ return box(stack('<div class="between">'+row(chip('Navigation','green')+'<h3>Route Advisor · AG-10</h3>')+tag+'</div>'+info(summary)+rowHtml('Selected / initial path',rec.initialPath,rec.initialCost,rec.initialDist,'cyan')+(rec.bestPath.length?rowHtml('AI best path to destination',rec.bestPath,rec.bestCost,rec.bestDist,'green'):'')+actions((rec.bestPath.length?btn('applyBestRoute',rec.matchesSelected?'Animate best route':'Use AI best route','Navigation',rec.matchesSelected?'':'primary'):'')+btn('inspect:9','Agent log','Bot'))),'watchCard advisorCard')
 }
 function evaluateRoute(force=false){
  if(!force&&adviceAt>=0&&sim.time>=adviceAt&&sim.time-adviceAt<4)return
@@ -187,7 +218,7 @@ function evaluateRoute(force=false){
  let name=segmentName(advice.hot)
  if(advice.alternative&&advice.saving>0&&previousAlert!==name&&sim.agents[2].enabled){
   previousAlert=name
-  sim.agents[2].run(sim,name+' • '+(blocked(advice.hot)?'Road closed':Math.round(load(advice.hot))+'% load'),()=>['Detour available at '+name,Number.isFinite(advice.saving)?'Saves '+format(advice.saving)+' s at current speeds':'Avoids a closure',advice.alternative.p.map(junction).join(' → ')])
+  sim.agents[2].run(sim,name+' • '+(blocked(advice.hot)?'Road closed':Math.round(load(advice.hot))+'% load'),()=>['Detour available at '+name,Number.isFinite(advice.saving)?'Saves '+format(advice.saving)+' s at current speeds':'Avoids a closure',advice.alternative.p.map(placeLabel).join(' → ')])
  }
 }
 function detourPanel(){
@@ -196,15 +227,15 @@ function detourPanel(){
  if(!r)return box(info('Choose different endpoints to monitor traffic.'))
  let title='Route monitor',color='cyan',desc='No heavy traffic on this route. Checking every four simulated seconds.'
  if(r.hot){
-  title=(blocked(r.hot)?'Road closed':'Heavy traffic')+' · '+segmentName(r.hot)
+  title=(blocked(r.hot)?'Road closed':'Heavy traffic')+' · '+placeLabel(r.hot.i)+' – '+placeLabel(r.hot.j)
   color='amber'
   desc=r.unreachable?'No open path between these endpoints.':!r.alternative?'No open detour avoids this section.':!Number.isFinite(r.time)?'A detour is available around the closure.':r.saving>0?'The alternative saves '+format(r.saving)+' s.':'The current path is still quickest. Bypassing the slowdown adds '+format(-r.saving)+' s.'
  }
- const path=(nodes,seconds,cl)=>'<div class="watched '+cl+'"><b>'+nodes.map(junction).join(' · ')+'</b><span>'+(Number.isFinite(seconds)?format(seconds)+' s':'Closed')+'</span></div>'
+ const path=(nodes,seconds,cl)=>'<div class="watched '+cl+'"><b>'+nodes.map(placeLabel).join(' → ')+'</b><span>'+(Number.isFinite(seconds)?format(seconds)+' s':'Closed')+'</span></div>'
  return box(stack('<div class="between">'+row(chip('Route',color)+'<h3>'+title+'</h3>')+badge('Auto check','green',true)+'</div>'+info(desc)+path(r.path,r.time,'cyan')+(r.alternative?path(r.alternative.p,r.alternative.c,'green'):'')+actions((r.alternative?btn('useDetour','Use detour','Route',r.saving>0?'primary':''):'')+(screen===2?goto(4,'Change route','Map'):btn('showWatch','Show active route','Eye'))+btn('streetPlanner','City directions','MapPin'))),'watchCard')
 }
 function routePage(){
- return heading('Select an origin and destination on the map to explore weighted paths.',btn('streetPlanner','City directions','MapPin')+btn('compareRoutes','Compare algorithms','GitBranch'))+live('detour',detourPanel())+layout('split',mapPanel('route'),panel('Route planner',pad(pathFields()+field('Search algorithm',sel('alg',algorithms.map((a,i)=>[i,a]),alg))+fields(field('Depth limit',input('limit',sim.cfg.limit,1,12)),field('Beam width',input('width',sim.cfg.width,1,12)))+actions(btn('search','Start','Play','primary')+btn('pauseSearch',replay?'Pause':'Resume','Pause')+btn('clearSearch','','RotateCcw','','Reset search'))+live('result',resultBlock()))))+panel('Road weights & obstacles',pad(roadControl(true)))+routeComparison()
+ return heading('Select an origin and destination on the '+esc(profiles[cityID()].name)+' map to compare your selected route against AG-10 Route Advisor.',btn('streetPlanner','City directions','MapPin')+btn('compareRoutes','Compare algorithms','GitBranch'))+layout('two',live('advisor',advisorPanel()),live('detour',detourPanel()))+layout('split',mapPanel('route'),panel('Route planner',pad(pathFields()+field('Search algorithm',sel('alg',algorithms.map((a,i)=>[i,a]),alg))+fields(field('Depth limit',input('limit',sim.cfg.limit,1,12)),field('Beam width',input('width',sim.cfg.width,1,12)))+actions(btn('search','Start','Play','primary')+btn('pauseSearch',replay?'Pause':'Resume','Pause')+btn('clearSearch','','RotateCcw','','Reset search'))+live('result',resultBlock()))))+panel('Road weights & obstacles',pad(roadControl(true)))+routeComparison()
 }
 function missions(){
  return stack(sim.missions.map(m=>box(stack(row(chip('Siren','red')+'<h3>'+types[m.type]+' • '+junction(m.start)+' to '+junction(m.end)+'</h3>')+record('Dispatch',duration(m.created)+' • Priority '+m.priority)+record('Status',m.status)+record(m.done?'Response time':'Estimated time remaining',format(m.done?m.done-m.created:sum(m.route.p.slice(m.k+1).map((n,k)=>cost(sim.g[key(n,m.route.p[m.k+k])],sim.cfg.weather))))+' s')+steps(m.route.p.map(junction))+m.steps.map(v=>record(duration(v.time),v.text)).join('')+'<details><summary>Signal plan</summary>'+m.route.actions.map(x=>info(x.pre+' → '+x.action+' → '+x.effect)).join('')+'</details>'))).join('')||info('No emergencies in this session. Dispatch a vehicle to begin a corridor plan.'))
@@ -250,7 +281,7 @@ function benchmark(){
 }
 function analytics(){
  if(!reportLab)return heading('TomTom traffic data for the selected city.',btn('reportSwitch','Simulation report','FlaskConical')+btn('print','Print','Printer'))+panel('Road traffic',roadCharts(cityID()),'','ChartColumn')
- return heading('Current simulated session • '+duration(sim.time),btn('reportSwitch','Real traffic','Radio')+btn('csv','CSV','Download')+btn('json','JSON','Download')+btn('print','Print','Printer','primary'))+live('cards',cards())+box(live('overview',overview()))+benchmark()+layout('two',flowPanel(),panel('Average and maximum wait (s)',chart('wait')+pad(legend([['Average','cyan'],['Maximum','amber']]))),panel('Congestion history (%)',chart('congestion')),panel('Active traffic volume',chart('volume')),panel('Learning rewards',chart('reward')),panel('Signal phase distribution',pad(live('stages',stages()))))+panel('Emergency responses',pad(live('missions',missions())))+panel('Route executions',table(['Time','Algorithm','Origin','Destination','Cost','Compute'],sim.records.map(r=>[duration(r.time),algorithms[r.alg],junction(r.i),junction(r.j),r.path.length?format(r.cost)+' s':'No path',r.ms.toFixed(3)+' ms'])))+panel('Agent performance',table(['Agent','Executions','Latest duration'],sim.agents.map(a=>[agentInfo[a.id][0],a.count,a.ms.toFixed(3)+' ms'])))+panel('Previous sessions',table(['Scenario','Duration','Processed','Max. wait'],sessions.map(s=>[esc(s.preset),duration(s.time),s.done,format(s.max)+' s'])))
+ return heading('Current simulated session • '+duration(sim.time),btn('reportSwitch','Real traffic','Radio')+btn('csv','CSV','Download')+btn('json','JSON','Download')+btn('print','Print','Printer','primary'))+live('cards',cards())+box(live('overview',overview()))+benchmark()+layout('two',flowPanel(),panel('Average and maximum wait (s)',chart('wait')+pad(legend([['Average','cyan'],['Maximum','amber']]))),panel('Congestion history (%)',chart('congestion')),panel('Active traffic volume',chart('volume')),panel('Learning rewards',chart('reward')),panel('Signal phase distribution',pad(live('stages',stages()))))+panel('Emergency responses',pad(live('missions',missions())))+panel('Route executions',table(['Time','Algorithm','Origin','Destination','Cost','Compute'],sim.records.map(r=>[duration(r.time),algorithms[r.alg],placeLabel(r.i),placeLabel(r.j),r.path.length?format(r.cost)+' s':'No path',r.ms.toFixed(3)+' ms'])))+panel('Agent performance',table(['Agent','Executions','Latest duration'],sim.agents.map(a=>[agentInfo[a.id][0],a.count,a.ms.toFixed(3)+' ms'])))+panel('Previous sessions',table(['Scenario','Duration','Processed','Max. wait'],sessions.map(s=>[esc(s.preset),duration(s.time),s.done,format(s.max)+' s'])))
 }
 function stages(){
  let a=sim.totals.stages;return stack(a.map((n,i)=>record(['Green','Yellow','All red'][i],n+' signal-seconds')+pct(100*n/(sum(a)||1),['green','amber','red'][i])).join(''))
@@ -309,14 +340,14 @@ function paint(){
  let el=$('#network')
  if(el){
  let done=route&&frame>=route.trace.length,t=route?.trace[frame-1]
- draw(el,sim,{detail:screen===2,route:screen===4,start:source,end:dest,explored:route?.trace.slice(0,frame).map(t=>t.i),path:done?route.p:t?.p||(!route?advice?.path:null),alternate:screen===4?advice?.alternative?.p:null,frontier:t?.frontier})
+ draw(el,sim,{detail:screen===2,route:screen===4,city:screen===4?cityID():null,start:source,end:dest,explored:route?.trace.slice(0,frame).map(t=>t.i),path:done?route.p:t?.p||(!route?advice?.path:null),bestPath:screen===4?getRouteAdvice()?.bestPath:null,alternate:screen===4?advice?.alternative?.p:null,frontier:t?.frontier})
  }
  if(screen===10)labDraw()
 }
 function selected(){
  let el=$('#selection');if(!el)return
  let i=view.selected,s=sim.signals[i]
- el.innerHTML=s?'<div class="selection">'+junction(i)+' · '+sum(s.q)+' queued · '+axes[s.axis]+' '+s.phase+btn('deselect','','X','ghost','Dismiss')+'</div>':''
+ el.innerHTML=s?'<div class="selection">'+placeLabel(i)+' · '+sum(s.q)+' queued · '+axes[s.axis]+' '+s.phase+btn('deselect','','X','ghost','Dismiss')+'</div>':''
 }
 function render(){
  const keepExpanded=(isReal()&&!!$('.wideMap.expanded'))||(screen===2&&!!$('.mapcard.expanded'))
@@ -354,7 +385,7 @@ function render(){
 function replaceLive(n,html){let el=$('[data-live="'+n+'"]');if(el){let old=el.querySelector('.scroll'),s=old?.scrollTop||0,t=old?.scrollLeft||0,opened=Array.from(el.querySelectorAll('details')).map(e=>e.open);el.innerHTML=html;let next=el.querySelector('.scroll');if(next){next.scrollTop=s;next.scrollLeft=t}el.querySelectorAll('details').forEach((e,i)=>e.open=!!opened[i])}}
 function refresh(){
  if(screen===2&&(useTwin||useStreets))twinUpdate(sim,focus,cityID())
- let blocks={detour:detourPanel,cards,overview,feed,signals:()=>signalTable(screen===1?5:12),events:()=>feedRows(sim.events.slice(0,screen===3?15:4),true),dist:distribution,agents:()=>layout('grid',...sim.agents.map(agentCard)),detail:details,forecast:forecastBlock,bayes:networkBlock,proof,knowledge:knowledgeTable,eval:evaluationTable,missions,stages}
+ let blocks={advisor:advisorPanel,detour:detourPanel,cards,overview,feed,signals:()=>signalTable(screen===1?5:12),events:()=>feedRows(sim.events.slice(0,screen===3?15:4),true),dist:distribution,agents:()=>layout('grid',...sim.agents.map(agentCard)),detail:details,forecast:forecastBlock,bayes:networkBlock,proof,knowledge:knowledgeTable,eval:evaluationTable,missions,stages}
  for(let el of $$('[data-live]')){let k=el.dataset.live;if(blocks[k]&&!el.contains(document.activeElement)&&!el.querySelector('button:hover'))replaceLive(k,blocks[k]())}
  selected();paint();refreshCharts()
 }
@@ -387,7 +418,7 @@ function selectCity(id){
 }
 function reset(name=sim.cfg.preset,keep=false,preservePause=false){
  ensureSim()
- watched=null;advice=null;adviceAt=-1;previousAlert=''
+ watched=null;advice=null;adviceAt=-1;previousAlert='';lastAdvisorKey=''
 
  sessions.unshift({preset:sim.cfg.preset,time:sim.time,done:sim.totals.done,max:sim.totals.max,history:sim.history.slice(-60),emergencies:sim.missions.map(m=>[m.created,m.done])});sessions=sessions.slice(0,8);save('sessions',sessions)
  let saved=custom.find(v=>v.name===name),c=keep?{...sim.cfg}:saved?{...saved.cfg,preset:name}:fromPreset(name,sim.cfg)||scenario(name,sim.cfg)
@@ -514,6 +545,16 @@ document.addEventListener('click',e=>{
  else render()
  toast(a==='useDetour'?'Detour selected. Monitoring the new route.':'Active route highlighted in blue.')
  break}
+ case 'applyBestRoute':{
+ const rec=getRouteAdvice(false)
+ if(!rec?.bestPath?.length){toast('No open route between the selected junctions.',true);break}
+ watched=rec.bestPath;alg=6
+ route=search(sim.g,source,dest,alg,sim.cfg.limit,sim.cfg.width,sim.cfg.weather)
+ frame=0
+ if(sim.agents[9]?.enabled)sim.agents[9].run(sim,placeLabel(source)+' → '+placeLabel(dest),()=>['Applied best route',rec.saving>0&&Number.isFinite(rec.saving)?'Saves '+format(rec.saving)+' s vs selected path':'Optimal weighted path ('+format(rec.bestCost)+' s)',rec.bestPath.map(placeLabel).join(' → ')])
+ replayRoute()
+ toast('AG-10 best route applied from '+placeLabel(source)+' to '+placeLabel(dest)+'.')
+ break}
  case 'search':startRoute();break
  case 'clearSearch':clearRoute();watched=null;render();break
  case 'pauseSearch':if(replay){stopReplay();render()}else replayRoute();break
@@ -531,6 +572,7 @@ document.addEventListener('click',e=>{
  paint()
 })
 document.addEventListener('pointermove',e=>{if(e.buttons&&e.target.id==='network')paint()})
+document.addEventListener('wheel',e=>{if(e.target.id==='network'&&(e.ctrlKey||view.zoom>1))paint()},{passive:true})
 document.addEventListener('input',e=>{
  let el=e.target
  if(el.id==='demoScrub')return demoAction(el.id,el.value,render)

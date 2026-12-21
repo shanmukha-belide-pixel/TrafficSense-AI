@@ -270,3 +270,24 @@ test('AI Concepts Mapping links point to the named source declarations',async()=
   assert.equal(declaration.split(/[({ ]/)[0],name,path+' line '+line)
  }
 })
+
+test('Route Advisor recommends the best path from initial to final path relative to selected path',async()=>{
+ const {recommendBestRoute}=await import('./public/detours.js')
+ const g=graph(),baseline=search(g,0,11,6,12,2,'Clear').p
+ assert(baseline.length>=4)
+ const bottleneck=key(baseline[0],baseline[1])
+ g[bottleneck].extra=100
+ const congested=recommendBestRoute(g,0,11,baseline,'Clear')
+ assert(congested.bestPath.length>=4)
+ assert.equal(congested.matchesSelected,false)
+ assert(congested.saving>0)
+ assert(!congested.bestPath.slice(1).some((n,i)=>key(congested.bestPath[i],n)===bottleneck))
+ const matched=recommendBestRoute(g,0,11,congested.bestPath,'Clear')
+ assert.equal(matched.matchesSelected,true)
+ assert.equal(matched.saving,0)
+ assert(matched.nextBest===null||matched.nextBest.c>=matched.bestCost)
+ g['7-11'].blocked=true;g['10-11'].blocked=true
+ const closed=recommendBestRoute(g,0,11,baseline,'Clear')
+ assert.equal(closed.bestPath.length,0)
+ assert.equal(recommendBestRoute(g,0,0,baseline,'Clear'),null)
+})

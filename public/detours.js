@@ -23,6 +23,42 @@ export function inspectPath(g,from,to,path,weather){
  return {path,time,hot:choice.hot,alternative:choice.alt,saving:time-choice.alt.c}
 }
 export const segmentName=e=>junction(e.i)+' – '+junction(e.j)
+export function pathSummary(g,path,weather){
+ if(!path?.length)return {cost:Infinity,dist:0,blocked:true,hot:[]}
+ let total=0,dist=0,closed=false,hot=[]
+ for(let i=1;i<path.length;i++){
+  const e=g[key(path[i-1],path[i])]
+  if(!e||blocked(e)){closed=true;if(e)hot.push(e);continue}
+  if(load(e)>=60)hot.push(e)
+  total+=cost(e,weather);dist+=e.length
+ }
+ return {cost:closed?Infinity:total,dist,blocked:closed,hot}
+}
+export function recommendBestRoute(g,from,to,selectedPath,weather){
+ if(from===to)return null
+ const best=search(g,from,to,6,12,2,weather)
+ const validSelected=selectedPath?.length>=2&&selectedPath[0]===from&&selectedPath.at(-1)===to
+ const initialPath=validSelected?selectedPath:search(Object.fromEntries(Object.entries(g).map(([k,e])=>[k,{...e,load:0,extra:0,blocked:false,accident:false}])),from,to,6,12,2,weather).p
+ const initial=pathSummary(g,initialPath,weather)
+ const matchesSelected=best.p.length>0&&best.p.length===initialPath.length&&best.p.every((n,i)=>n===initialPath[i])
+ const saving=best.p.length?(initial.blocked?Infinity:Math.max(0,initial.cost-best.c)):0
+ let nextBest=null
+ if(best.p.length>1){
+  const candidates=[]
+  for(let i=1;i<best.p.length;i++){
+   const k=key(best.p[i-1],best.p[i])
+   const alt=search({...g,[k]:{...g[k],blocked:true}},from,to,6,12,2,weather)
+   if(alt.p.length)candidates.push(alt)
+  }
+  candidates.sort((a,b)=>a.c-b.c)
+  nextBest=candidates[0]||null
+ }
+ return {
+  from,to,initialPath,initialCost:initial.cost,initialDist:initial.dist,initialBlocked:initial.blocked,
+  bestPath:best.p,bestCost:best.c,bestDist:best.l,matchesSelected,saving,nextBest,
+  hot:initial.hot[0]||null
+ }
+}
 export function distance(a,b){
  return Math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*111195*Math.cos(a[0]*Math.PI/180))
 }

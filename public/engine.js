@@ -20,7 +20,7 @@ export const agentInfo=[
  ['Traffic Knowledge','Knowledge-based','Link roads, signals and vehicles','Database','blue'],
  ['Emergency Planning','Goal-based planning','Coordinate green corridors','Siren','red'],
  ['Congestion Prediction','Probabilistic','Forecast congestion risk','ChartNoAxesCombined','cyan'],
- ['Adaptive Learning','Learning','Estimate action values','GraduationCap','purple']]
+ ['Adaptive Learning','Learning','Estimate action values','GraduationCap','purple'],['Route Advisor','Utility-based','Suggest best route from initial to final path','Navigation','green']]
 export const axes=['N–S','E–W'],types=['Car','Motorcycle','Bus','Truck','Ambulance','Fire engine','Police'],sizes=[4,2.3,9,7,5,8,4]
 export const isOpen=e=>!e||(!e.blocked&&!e.accident)
 export function safety(s,want,cfg,occupied){
