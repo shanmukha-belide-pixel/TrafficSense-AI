@@ -34,13 +34,12 @@ const modes=['Adaptive','Fixed time','Q-learning','Manual'],weathers=['Clear','R
 const brand='<div class="brand"><img src="logo.svg?v=2" alt=""><span>TrafficSense <span>AI</span></span></div>'
 const goto=(i,t,icon='',cl='')=>btn('go:'+i,t||pages[i][0],icon,cl)
 function snapshot(){
- let {time,serial,g,signals,totals,history,events,missions,evaluations,samples,records,prediction,pending}=sim
  save('cfg',sim.cfg);save('learn',learn)
+ if(!simReady)return
+ let {time,serial,g,signals,totals,history,events,missions,evaluations,samples,records,prediction,pending}=sim
  save('current',{laneVersion:1,randomState:sim.rng.state(),time,serial,g,signals,totals,history,events,missions,evaluations,samples,records,prediction,pending,run,agents:sim.agents,lanes:sim.all.map(l=>l.cars.map(v=>({...v,mission:missions.indexOf(v.mission)})))})
 }
-function restore(){
- let s=read('current',null)
- if(!s){sim.run(300);sim.activate();return}
+function restore(s){
  let {lanes,agents,g,run:running,laneVersion,...rest}=s
  if(!Array.isArray(lanes)||lanes.length!==sim.all.length||!lanes.every(Array.isArray)||
     !Array.isArray(agents)||agents.length!==sim.agents.length||rest.signals?.length!==sim.signals.length||
@@ -63,11 +62,18 @@ function restore(){
 }
 import {random} from './ai.js'
 
-let recovered=false
-try{restore()}catch{
- sim=new City(cfg,learn.Q);run=true
- sim.run(300);sim.activate();recovered=true
+let recovered=false,simReady=false
+const savedSession=read('current',null)
+function ensureSim(){
+ if(simReady)return
+ simReady=true
+ if(!savedSession){sim.run(300);sim.activate();return}
+ try{restore(savedSession)}catch{
+  sim=new City(cfg,learn.Q);run=true
+  sim.run(300);sim.activate();recovered=true
+ }
 }
+if(savedSession)ensureSim()
 function toast(s,force=false){if(!sim.cfg.notify&&!force)return;clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').className='show';toastTimer=setTimeout(()=>$('#toast').className='',3400)}
 function modal(title,html){let el=$('#dialog');el.innerHTML=bar(title,btn('close','','X','ghost','Close'))+pad(html);if(!el.open)el.showModal()}
 let pendingLab=false
@@ -265,7 +271,7 @@ function homeMotionLabel(){
 }
 function homeSim(city=cityID()){
  let s=homeSims.get(city)
- if(!s){s=new City(cityConfig(city,'daily',defaults),{},true).run(180);homeSims.set(city,s)}
+ if(!s){s=new City(cityConfig(city,'daily',defaults),{},true).run(90);homeSims.set(city,s)}
  return s
 }
 // A separate clock keeps pauses and time away from Home out of the simulation.
@@ -333,7 +339,11 @@ function render(){
  startStreets(sim,focus,run)
  refreshRoadCharts(cityID(),false,screen===2&&(useTwin||useStreets)?areaFor(focus):null)
  homeLast=null
- if(screen===0){homeMotionLabel();paintHome()}
+ if(screen===0){
+  homeMotionLabel()
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{if(screen===0)paintHome()})
+  else paintHome()
+ }
  if(screen===2&&$('#city3d'))twinFrame(sim,focus,run,performance.now(),streetBearings(),cityID(),streetLocation())
  if($('#network'))attach($('#network'),i=>{
  if(screen===4){watched=null;if(picking==='start'){source=i;picking='end'}else{dest=i;picking='start'}clearRoute();render();return}
@@ -359,7 +369,7 @@ function navigate(){
   useTwin=mode!=='street'&&mode!=='network';useStreets=mode!=='network'
  }
  $('.expanded')?.classList.remove('expanded')
- screen=i<0?0:i;if(screen===1&&!cityMode()&&!pendingLab)changeMode('city');pendingLab=false;document.body.classList.remove('open');$('#dialog').close();view.selected=null;resetView();stopReplay();stopLab();window.scrollTo(0,0)
+ screen=i<0?0:i;if(screen===1&&!cityMode()&&!pendingLab)changeMode('city');pendingLab=false;if(screen>=2&&screen<=10||screen===11&&reportLab||screen===1&&!cityMode())ensureSim();document.body.classList.remove('open');$('#dialog').close();view.selected=null;resetView();stopReplay();stopLab();window.scrollTo(0,0)
  if(!syncScenario())render()
 }
 function syncScenario(){
@@ -376,6 +386,7 @@ function selectCity(id){
  if(!syncScenario())render()
 }
 function reset(name=sim.cfg.preset,keep=false,preservePause=false){
+ ensureSim()
  watched=null;advice=null;adviceAt=-1;previousAlert=''
 
  sessions.unshift({preset:sim.cfg.preset,time:sim.time,done:sim.totals.done,max:sim.totals.max,history:sim.history.slice(-60),emergencies:sim.missions.map(m=>[m.created,m.done])});sessions=sessions.slice(0,8);save('sessions',sessions)
@@ -432,6 +443,7 @@ document.addEventListener('click',e=>{
  let link=e.target.closest('a');if(link)document.body.classList.remove('open')
  let b=e.target.closest('[data-action]');if(!b)return
  let [a,x]=b.dataset.action.split(':'),i=+x,dialog=$('#dialog')
+ if(!['pickCity','homeMotion','menu','sources','switchTheme','close'].includes(a)&&!a.startsWith('overview')&&!a.startsWith('real')&&!a.startsWith('geo')&&!a.startsWith('demo'))ensureSim()
  if(screen===14&&a.startsWith('demo'))return demoAction(a,null,render)
  if(a==='pickCity'){selectCity(x);return}
  if(a==='homeMotion'){
@@ -528,6 +540,7 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',e=>{
  let el=e.target,k=el.id,v=el.value,n=+v,c=sim.cfg
+ if(!['cityPicker','cityScenario','geoArea','imageDate','instrument','reportPlace','regionLocation','tripA','tripB','flowArea'].includes(k)&&!k.startsWith('demo'))ensureSim()
  if(screen===14&&k.startsWith('demo'))return demoAction(k,v,render)
  if(k.startsWith('lab'))return labChange(el,sim,render)
  if(el.type==='number'&&(!v||!el.validity.valid)){toast('Enter a valid number from '+el.min+' to '+el.max+'.',true);render();return}
@@ -573,6 +586,7 @@ document.addEventListener('keydown',e=>{
 window.onhashchange=navigate;window.onresize=()=>{if(innerWidth<=1120)document.body.classList.remove('mini');if(screen===0&&$('#home3d'))paintHome();paint();refreshCharts()}
 window.onpagehide=snapshot;document.addEventListener('keydown',e=>{if(e.key==='Escape'){const expand=$('.expanded [data-action="expand"]');if(expand)expand.innerHTML=ic('Maximize');$('.expanded')?.classList.remove('expanded');document.body.classList.remove('open');paint()}})
 navigate()
+if(!simReady&&typeof requestAnimationFrame==='function')setTimeout(ensureSim,120)
 if(recovered)toast('The previous simulation could not be restored. A new run has started with your preferences.',true)
 let elapsed=0
 setInterval(()=>{

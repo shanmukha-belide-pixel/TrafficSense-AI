@@ -307,6 +307,23 @@ function person(t,x,y,rand){
  oval([x2,y,h+.1],.15,.18,skin)
  oval([x2-.01,y,h+.18],.16,.14,'#292626')
 }
+let grainTile=null
+function asphaltGrain(c){
+ if(typeof document==='undefined'||typeof c.createPattern!=='function')return null
+ if(!grainTile){
+  const tile=document.createElement('canvas')
+  tile.width=tile.height=160
+  const g=tile.getContext?.('2d')
+  if(!g)return null
+  const r=randomStream(141)
+  for(let i=0;i<900;i++){
+   g.fillStyle=i%2?'#fff3da10':'#13233117'
+   g.fillRect(r()*160,r()*160,r()*1.6+.4,.9)
+  }
+  grainTile=tile
+ }
+ return c.createPattern(grainTile,'repeat')
+}
 export function cityBackdrop(c,w,h,zoom=1,wet=false,bearings=null,foreground=null,scene=null){
  const P=camera(w,h,zoom,bearings??scene?.bearings),t=tools(c,P),{line,poly,slab,oval}=t
  // Near-side trees and lamp posts stand between the road and the camera.
@@ -317,9 +334,8 @@ export function cityBackdrop(c,w,h,zoom=1,wet=false,bearings=null,foreground=nul
  const asphalt=c.createLinearGradient(0,0,0,h)
  asphalt.addColorStop(0,wet?'#3f4e5a':'#515456');asphalt.addColorStop(.59,wet?'#526675':'#68686a');asphalt.addColorStop(1,wet?'#354856':'#53575c')
  c.fillStyle=asphalt;c.fillRect(0,0,w,h)
- for(let i=0;i<42000;i++){
-  c.fillStyle=i%2?'#fff3da10':'#13233117';c.fillRect(rand()*w,rand()*h,rand()*1.6+.4,.9)
- }
+ const grain=asphaltGrain(c)
+ if(grain){c.fillStyle=grain;c.fillRect(0,0,w,h)}
  for(let d=0;d<4;d++)road(t,d)
  let things=[]
  // Avoid building detailed foliage for garden lots outside the viewport.
