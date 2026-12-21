@@ -174,13 +174,13 @@ export function draw(canvas,sim,opt={}){
  }
  for(let l of sim.all){
  if(l.j>=0&&l.i>l.j)continue
- if(route&&geo&&(l.i<0||l.j<0))continue
+ if(route&&(l.i<0||l.j<0))continue
  let [a,b]=geo?[nodePt(l.i),nodePt(l.j)]:ends(l).map(P),e=l.road,closed=blocked(e),highlight=e&&has(l.i,l.j),n=e?load(e):l.cars.length*5
- let bestMatch=route&&e&&opt.bestPath?.some((p,k)=>k&&key(opt.bestPath[k-1],p)===key(l.i,l.j))
- let detour=route&&e&&(bestMatch||opt.alternate?.some((p,k)=>k&&key(opt.alternate[k-1],p)===key(l.i,l.j)))
- let col=closed?'#ff5362':detour&&!highlight?'#30e5a5':highlight?route?'#28d3ff':'#51ffab':route?'#627793':colors[band(n)]
- let width=detail?27*scale:route?Math.max(4,7*Math.min(1.6,z)):Math.max(6,10*scale)
- line(c,a,b,'#060f1e',width+3);line(c,a,b,detail?'#354256':route?'#1c2a40cc':'#263751',width)
+ if(route&&!highlight)continue
+ let detour=!route&&e&&opt.alternate?.some((p,k)=>k&&key(opt.alternate[k-1],p)===key(l.i,l.j))
+ let col=closed?'#ff5362':detour&&!highlight?'#30e5a5':highlight?route?'#28d3ff':'#51ffab':colors[band(n)]
+ let width=detail?27*scale:route?Math.max(5,7*Math.min(1.6,z)):Math.max(6,10*scale)
+ line(c,a,b,'#060f1e',width+3);line(c,a,b,detail?'#354256':route?'#12253de6':'#263751',width)
  if(detail&&!route){
  line(c,a,b,'#d0d6d9',.9,[5*scale,5*scale])
  for(let end of [0,1]){let p=end?b:a,q=end?a:b
@@ -189,15 +189,12 @@ export function draw(canvas,sim,opt={}){
  }
  }
  c.shadowColor=col;c.shadowBlur=highlight||detour?13:6
- if(!detail||closed||highlight||detour)line(c,a,b,col,highlight||detour?4.6:route?2.2:Math.max(2.6,3.5*scale),closed?[6,6]:detour&&highlight?[]:[])
+ if(!detail||closed||highlight||detour)line(c,a,b,col,highlight||detour?4.6:Math.max(2.6,3.5*scale),closed?[6,6]:detour&&highlight?[]:[])
  else line(c,along(a,b,.07,13*scale),along(a,b,.93,13*scale),col,2)
  c.shadowBlur=0
  if(closed)label(c,along(a,b,.5),e.accident?'Accident':'Closed',11,'#ff8c95','#381626')
  }
- if(route){
-  if(opt.bestPath?.length>1)for(let k=1;k<opt.bestPath.length;k++)arrow(c,nodePt(opt.bestPath[k-1]),nodePt(opt.bestPath[k]),'#30e5a5')
-  if(opt.path?.length>1)for(let k=1;k<opt.path.length;k++)arrow(c,nodePt(opt.path[k-1]),nodePt(opt.path[k]),'#28d3ff')
- }
+ if(route&&opt.path?.length>1)for(let k=1;k<opt.path.length;k++)arrow(c,nodePt(opt.path[k-1]),nodePt(opt.path[k]),'#28d3ff')
  if(!route)for(let l of sim.all){
  let [a,b]=ends(l).map(P),angle=Math.atan2(b[1]-a[1],b[0]-a[0])
  for(let v of l.cars){
@@ -217,14 +214,14 @@ export function draw(canvas,sim,opt={}){
  canvas.targets=ids.map(nodePt)
  const placed=[]
  const order=route?[...ids].sort((a,b)=>{
-  const rank=i=>(i===opt.start||i===opt.end?0:opt.path?.includes(i)||opt.bestPath?.includes(i)?1:opt.frontier?.includes(i)?2:3)
+  const rank=i=>(i===opt.start||i===opt.end?0:opt.path?.includes(i)?1:opt.frontier?.includes(i)?2:3)
   return rank(a)-rank(b)||a-b
  }):ids
  for(let i of order){
  let p=canvas.targets[i],s=sim.signals[i],col=colors[band(avg(sim.inbound[i].map(l=>l.road?load(l.road):l.cars.length*6)))]
  if(route){
- let visited=opt.explored?.includes(i),active=opt.path?.includes(i),best=opt.bestPath?.includes(i),front=opt.frontier?.includes(i)
- col=active?'#27d3fa':best?'#30e5a5':visited?'#a889ff':front?'#ffb748':'#879bb4'
+ let visited=opt.explored?.includes(i),active=opt.path?.includes(i),front=opt.frontier?.includes(i)
+ col=active?'#27d3fa':visited?'#a889ff':front?'#ffb748':'#879bb4'
  if(opt.start===i)col='#2ae6a8';if(opt.end===i)col='#ff7888'
  circle(c,p,13,'#0b1627',col,2.4);label(c,p,String(i+1),11.5,col,null)
  if(geo){

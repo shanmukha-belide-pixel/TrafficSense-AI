@@ -291,3 +291,33 @@ test('Route Advisor recommends the best path from initial to final path relative
  assert.equal(closed.bestPath.length,0)
  assert.equal(recommendBestRoute(g,0,0,baseline,'Clear'),null)
 })
+
+test('Route network map draws only the selected path without background grid roads or extra overlays',async()=>{
+ const {draw}=await import('./public/map.js')
+ const prev={doc:globalThis.document,dpr:globalThis.devicePixelRatio,img:globalThis.Image}
+ const strokes=[]
+ const ctx={
+  lineCap:'butt',lineWidth:1,strokeStyle:'',fillStyle:'',shadowColor:'',shadowBlur:0,font:'',textAlign:'',textBaseline:'',
+  setTransform(){},clearRect(){},fillRect(){},beginPath(){},closePath(){},setLineDash(){},moveTo(){},lineTo(){},arc(){},
+  fill(){},rect(){},roundRect(){},fillText(){},save(){},restore(){},translate(){},rotate(){},
+  measureText:()=>({width:40}),stroke(){strokes.push(this.strokeStyle)}
+ }
+ globalThis.devicePixelRatio=1
+ globalThis.document={body:{classList:{contains:()=>false}}}
+ globalThis.Image=class{constructor(){this.style={};this.dataset={}}}
+ try{
+  const canvas={
+   width:0,height:0,clientWidth:700,clientHeight:420,
+   parentElement:{querySelector:()=>({children:[],append(){}})},
+   getContext:()=>ctx
+  }
+  const sim=new City(defaults,{},true).run(30)
+  draw(canvas,sim,{route:true,city:'hyderabad',start:0,end:2,path:[0,1,2],bestPath:[0,1,5,6,2],alternate:[0,4,5,6,2]})
+  assert.equal(strokes.filter(s=>s==='#28d3ff').length,2)
+  assert.equal(strokes.filter(s=>s==='#30e5a5').length,0)
+  assert.equal(strokes.filter(s=>s==='#12253de6').length,2)
+  assert.equal(strokes.filter(s=>s==='#627793'||s==='#1c2a40cc').length,0)
+ }finally{
+  globalThis.document=prev.doc;globalThis.devicePixelRatio=prev.dpr;globalThis.Image=prev.img
+ }
+})

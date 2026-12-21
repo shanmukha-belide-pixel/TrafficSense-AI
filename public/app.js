@@ -103,7 +103,7 @@ function cards(){
 function mapPanel(kind='city'){
  let routeMode=kind==='route',detail=kind==='detail',title=routeMode?'Route network · '+esc(profiles[cityID()].name):detail?'Intersection simulator':kind==='em'?'Emergency corridor':'Live Traffic Map'
  const tiles=routeMode?'<div class="geoTiles"></div>':'',attr=routeMode?'<div class="attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>':''
- const legendHtml=routeMode?'<span><i class="purple"></i>Explored</span><span><i class="amber"></i>Frontier</span><span><i class="cyan"></i>Selected route</span><span><i class="green"></i>AI best path</span>':'<span><i class="green"></i>Low</span><span><i class="amber"></i>Moderate</span><span><i class="red"></i>High</span>'
+ const legendHtml=routeMode?'<span><i class="purple"></i>Explored</span><span><i class="amber"></i>Frontier</span><span><i class="cyan"></i>Selected route</span>':'<span><i class="green"></i>Low</span><span><i class="amber"></i>Moderate</span><span><i class="red"></i>High</span>'
  return panel(title,'<div class="mapbox'+(routeMode?' realMap':'')+'">'+tiles+'<canvas id="network" aria-label="Interactive traffic map with twelve junctions"></canvas><div class="zoom">'+btn('zoomIn','','Plus','','Zoom in')+btn('zoomOut','','Minus','','Zoom out')+btn('fit','','LocateFixed','','Fit network')+'</div><div class="mapkey">'+legendHtml+'</div><div id="selection"></div>'+attr+'</div>',actions((detail?btn('streetJunction','Street view','Map'):'')+(!routeMode&&!detail?btn('layers','<span class="hide-phone">Layers</span>','Layers','','Map layers'):'')+btn('expand','','Maximize','ghost','Toggle full screen')),routeMode?'Route':'Map','mapcard '+(detail||routeMode||kind==='em'?'bigmap':''))
 }
 function feedRows(events,verbose=false){
@@ -175,7 +175,7 @@ function agentPage(){
 }
 function pathFields(){return fields(field('Origin',sel('source',namedNodes(),source)),field('Destination',sel('destination',namedNodes(),dest)))}
 function resultBlock(){
- if(!route)return info('Cyan marks the selected route. Green marks AG-10 Route Advisor’s best route from initial to final path. Choose junctions or click Start to animate a search.')
+ if(!route)return info('Cyan marks the selected route on the map. Compare or switch paths using AG-10 Route Advisor above, or click Start to animate a search.')
  let r=route,done=frame>=r.trace.length,s=r.trace[frame-1]
  return stack(row(badge(done?r.p.length?'Route found':'No solution':'Exploring',done&&!r.p.length?'red':'cyan')+'<small>'+frame+' / '+r.trace.length+' expansions</small>')+stats([['Distance',done&&r.p.length?r.l+' m':'—'],['Time / cost',done&&r.p.length?format(r.c)+' s':'—'],['Visited',new Set(r.trace.slice(0,frame).map(v=>v.i)).size],['Execution',r.ms.toFixed(3)+' ms']])+(done&&r.p.length?steps(r.p.map(placeLabel)):'')+info('Traversal • '+r.trace.slice(0,frame).map(t=>placeLabel(t.i)).join(' → '))+info('Frontier • '+(s?.frontier.map(placeLabel).join(', ')||'Empty'))+info([2,6].includes(r.alg)?'Minimum travel time under the current weights. A* uses grid distance × the cheapest edge, a lower bound.':'This method does not guarantee the lowest travel time.')+info('Each edge costs distance / 12 m/s, adjusted for congestion and weather. Results use the network at search time.'))
 }
@@ -340,7 +340,7 @@ function paint(){
  let el=$('#network')
  if(el){
  let done=route&&frame>=route.trace.length,t=route?.trace[frame-1]
- draw(el,sim,{detail:screen===2,route:screen===4,city:screen===4?cityID():null,start:source,end:dest,explored:route?.trace.slice(0,frame).map(t=>t.i),path:done?route.p:t?.p||(!route?advice?.path:null),bestPath:screen===4?getRouteAdvice()?.bestPath:null,alternate:screen===4?advice?.alternative?.p:null,frontier:t?.frontier})
+ draw(el,sim,{detail:screen===2,route:screen===4,city:screen===4?cityID():null,start:source,end:dest,explored:route?.trace.slice(0,frame).map(t=>t.i),path:done?route.p:t?.p||(!route?advice?.path:null),frontier:t?.frontier})
  }
  if(screen===10)labDraw()
 }

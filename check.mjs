@@ -162,6 +162,7 @@ for(let [i,path] of pages.entries()){
  if(i===3){click('toggle:7');click('toggle:7');click('inspect:1')}
  if(i===4){
  assert(el('#page').innerHTML.includes('realMap')&&el('#page').innerHTML.includes('geoTiles'))
+ assert(!el('#page').innerHTML.includes('</i>AI best path'))
  assert(el('#page').innerHTML.includes('Mehdipatnam')&&el('#page').innerHTML.includes('Charminar'))
  assert(el('#page').innerHTML.includes('Route Advisor · AG-10')&&el('#page').innerHTML.includes('applyBestRoute'))
  click('applyBestRoute')
