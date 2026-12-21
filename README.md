@@ -52,13 +52,13 @@ This setup publishes the app on workers.dev. The database begins empty. Visitors
 
 ## Run locally
 
-Use a modern browser and serve the public directory over HTTP. The simulator works locally. Live reports, imagery and mapped routes need internet access. The airport observation API and shared database require the hosted worker.
-
-From the extracted project folder, run the following command.
+Use a modern browser and start the Python Fundamentals of AI (FAI) backend server (zero external dependencies required):
 
 ```sh
-python3 -m http.server 8080 --directory public
+python -m backend.server
 ```
+
+This serves `public/`, exposes all Fundamentals of AI endpoints (`POST /api/ai/search`, `plan`, `advise`, `schedule`, `infer`, `knowledge`, `predict`, `tree`, `minimax`, `mcts`, `qlearn`, `GET /api/health`, `GET /api/ai/concepts`), and persists city runs in local SQLite (`backend/traffic.db`). When hosted statically (e.g. GitHub Pages), the frontend automatically falls back to browser-side execution unless `?python=<backend-url>` is provided. For ASGI deployment with Uvicorn (`requirements.txt`), run `uvicorn backend.server:app`.
 
 Open http://localhost:8080 in a browser. Direct file URLs can block JavaScript modules. To update the source archive after editing the application, run the following commands from the project directory.
 

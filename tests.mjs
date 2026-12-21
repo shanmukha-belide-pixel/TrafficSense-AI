@@ -332,3 +332,28 @@ test('Route network map draws only the selected path without background grid roa
   globalThis.document=prev.doc;globalThis.devicePixelRatio=prev.dpr;globalThis.Image=prev.img
  }
 })
+
+test('Python AI client uses backend when present and skips GitHub Pages static origins cleanly',async()=>{
+ const {pythonState,probePythonBackend,callPythonAI}=await import('./public/ai-client.js')
+ const prevFetch=globalThis.fetch,prevLoc=globalThis.location
+ try{
+  globalThis.location={protocol:'https:',hostname:'shanmukha-belide-pixel.github.io',search:''}
+  let calls=0
+  globalThis.fetch=async()=>{calls++;return new Response(JSON.stringify({runtime:'python',version:'3.14.3'}),{status:200})}
+  assert.equal(await probePythonBackend(true),false)
+  assert.equal(calls,0)
+  globalThis.location={protocol:'http:',hostname:'127.0.0.1',search:''}
+  assert.equal(await probePythonBackend(true),true)
+  assert.equal(pythonState.version,'3.14.3')
+  globalThis.fetch=async(url,opt)=>{
+   assert.equal(url,'/api/ai/infer')
+   assert.equal(JSON.parse(opt.body).goal,'Priority')
+   return new Response(JSON.stringify({ok:true,backend:'python',ms:0.42,facts:['Emergency','Preempt','Priority'],okResult:true}),{status:200})
+  }
+  const res=await callPythonAI('infer',{facts:['Emergency'],goal:'Priority'})
+  assert.equal(res.backend,'python')
+ }finally{
+  Object.assign(pythonState,{checked:false,available:false,version:'',runtime:'browser',endpoints:[]})
+  globalThis.fetch=prevFetch;globalThis.location=prevLoc
+ }
+})

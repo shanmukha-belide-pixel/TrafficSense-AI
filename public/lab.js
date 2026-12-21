@@ -1,7 +1,8 @@
 import {algorithms,search,schedule,infer,plan,model,predict,inputs,classes,tree,game,monte,graph,junction,key,ids,rules} from './ai.js'
+import {pythonState,callPythonAI} from './ai-client.js'
 import {trainEpisode,defaults} from './engine.js'
 import {draw} from './map.js'
-import {$,ic,btn,badge,row,actions,stack,info,box,bar,panel,pad,layout,sel,field,fields,input,range,check,nodes,roadList,table,record,stats,pct,legend,node,steps,format} from './ui.js'
+import {$,esc,ic,btn,badge,row,actions,stack,info,box,bar,panel,pad,layout,sel,field,fields,input,range,check,nodes,roadList,table,record,stats,pct,legend,node,steps,format} from './ui.js'
 const topics=[
  ['Uninformed search','Explore a graph without estimating the distance to the goal.','push(start)\nwhile frontier is not empty:\n  expand next vertex by search policy\n  return path if goal, else enqueue neighbors','BFS minimizes hops. Uniform cost minimizes positive travel cost.','DFS can take long detours. Depth limits can hide a path.'],
  ['Informed search','Estimate remaining cost with Manhattan grid distance times the smallest edge cost.','score = remaining estimate\nA*: add accumulated cost\nexpand the lowest score\nupdate the frontier','A* retains optimality with this lower bound.','Greedy, beam and hill climbing may miss optimal paths or fail.'],
@@ -16,7 +17,40 @@ const topics=[
  ['Decision tree','Learn hold or switch labels from current simulation samples using binary Gini splits.','choose split minimizing weighted impurity\nrecurse left and right\nstop at pure leaves or maximum depth','Readable threshold rules.','An overly deep tree can overfit. Training agreement does not measure generalization.'],
  ['Reinforcement learning','Trace Q-learning at J01 in a separate 12-junction training episode.','choose by epsilon-greedy policy\napply phase safety checks\ntarget = reward + γ max Q(next)\nQ ← Q + α (target − Q)','Learns action values from feedback.','One episode is insufficient to establish a reliable policy.']
 ]
-let mode=0,k=0,timer=null,result=null,done=false
+let mode=0,k=0,timer=null,result=null,done=false,pyTicket=0
+function pythonSpec(sim){
+ const p=params,g=graph()
+ if(p.obstacle)g[p.obstacle].blocked=true
+ const map={
+  0:['search',{g,start:p.a,end:p.b,alg:p.method,limit:p.limit,width:p.width}],
+  1:['search',{g,start:p.a,end:p.b,alg:p.method,limit:p.limit,width:p.width}],
+  2:['schedule',{q:[p.ns,p.ew],w:[8,p.wait]}],
+  3:['minimax',{leaves:p.leaves,prune:false}],
+  4:['minimax',{leaves:p.leaves,prune:true}],
+  5:['mcts',{leaves:p.leaves,n:p.n,seed:p.seed}],
+  6:['infer',{facts:p.facts,goal:p.goal}],
+  7:['knowledge',{g,origin:p.a,depth:p.depth}],
+  8:['plan',{g,start:p.a,end:p.b,weather:'Clear'}],
+  9:['predict',{x:p.x}],
+  10:['tree',{samples:sim.samples,depth:p.depth}],
+  11:['qlearn',{cfg:{...defaults,...p},seed:p.seed}]
+ }
+ return map[mode]
+}
+function syncPythonLab(sim,onUpdate){
+ if(!pythonState.available||!onUpdate||!result||result.py)return
+ const ticket=++pyTicket,spec=pythonSpec(sim)
+ if(!spec)return
+ callPythonAI(spec[0],spec[1]).then(res=>{
+  if(!res||ticket!==pyTicket||!result)return
+  const {ok:pyOk,backend,ms,empty,...rest}=res
+  Object.assign(result,rest)
+  if(mode===8&&res.actions)result.trace=res.actions
+  result.py={op:spec[0],ms}
+  if(result.trace?.length)k=Math.min(k,result.trace.length-1)
+  onUpdate()
+ })
+}
 let params={a:0,b:11,method:0,limit:5,width:2,obstacle:'',ns:8,ew:4,wait:24,leaves:[3,5,6,9,1,2,0,4],n:25,seed:42,facts:['Dense','Emergency'],goal:'Priority',depth:3,x:[1,1,0,0,0,1],alpha:.2,gamma:.92,epsilon:.15}
 export function stopLab(){clearInterval(timer);timer=null}
 function controls(){
@@ -53,7 +87,7 @@ function compute(sim){
  if(mode===9)r=predict(model,p.x)
  if(mode===10)r=tree(sim.samples,p.depth)
  if(mode===11)r=trainEpisode({...defaults,...p}, {},p.seed)
- r.g=g;r.ms=performance.now()-t;return r
+ r.g=g;r.ms=performance.now()-t;r.py=null;return r
 }
 function output(){
  let r=result,p=params,t=r.trace[k],trace=r.trace.slice(0,k+1),end=k===r.trace.length-1
@@ -71,10 +105,12 @@ function output(){
  if(mode===10)return stack(info('Depth-first traversal • '+r.root.n+' simulation examples')+table(['Depth','Decision','Samples','Impurity loss'],trace.map(v=>[v.depth,'　'.repeat(v.depth)+(v.j==null?v.label?'Switch':'Hold':['Current queue','Other queue','Wait','Phase age'][v.j]+' ≤ '+v.v),v.n,format(v.loss)])))
  return stack(steps([t.k,t.a?'Switch':'Hold',t.ns])+record('Policy',t.explore?'Explore':'Exploit')+record('Safety',t.invalid?'Denied by controller':'Eligible for arbitration')+record('Reward',t.r.toFixed(3))+record('Q before',t.before.toFixed(3))+record('Target',t.target.toFixed(3))+record('Q after',t.after.toFixed(3))+table(['Step','Action','Reward','New value'],trace.map((v,i)=>[i+1,v.a?'Switch':'Hold',v.r.toFixed(2),v.after.toFixed(2)])))
 }
-export function lab(sim){
+export function lab(sim,onUpdate){
  result??=compute(sim)
+ syncPythonLab(sim,onUpdate)
  let [name,desc,code,pro,con]=topics[mode],r=result
- return '<div class="title"><h1>AI Algorithm Lab</h1>'+sel('lab-topic',topics.map((a,i)=>[i,a[0]]),mode)+'</div>'+layout('split',panel(name,pad(info(desc)+actions(btn('labPlay',timer?'Pause':'Run',timer?'Pause':'Play','primary')+btn('labNext','Step','StepForward')+btn('labReset','Reset','RotateCcw')+btn('labReplay','Replay','RefreshCw'))+record('Step '+Math.min(k+1,r.trace.length)+' of '+r.trace.length,r.ms.toFixed(3)+' ms')+pct((k+1)*100/(r.trace.length||1))+([0,1,7,8].includes(mode)?'<div class="mapbox"><canvas id="labMap" aria-label="Search graph"></canvas></div>'+legend([['Explored','purple'],['Frontier','amber'],['Path','cyan']]):'')+output())),stack(panel('Experiment inputs',pad(controls()))+panel('Pseudocode',pad('<pre class="code">'+code+'</pre><h3>Advantages</h3>'+info(pro)+'<h3>Limitations</h3>'+info(con)))))
+ const runtimeBadge=r.py?badge('Python '+esc(pythonState.version)+' · '+r.py.ms.toFixed(2)+' ms','green',true):pythonState.available?badge('Python backend','cyan'):''
+ return '<div class="title">'+(runtimeBadge?row('<h1>AI Algorithm Lab</h1>'+runtimeBadge):'<h1>AI Algorithm Lab</h1>')+sel('lab-topic',topics.map((a,i)=>[i,a[0]]),mode)+'</div>'+layout('split',panel(name,pad(info(desc)+actions(btn('labPlay',timer?'Pause':'Run',timer?'Pause':'Play','primary')+btn('labNext','Step','StepForward')+btn('labReset','Reset','RotateCcw')+btn('labReplay','Replay','RefreshCw'))+record('Step '+Math.min(k+1,r.trace.length)+' of '+r.trace.length,(r.py?r.py.ms:r.ms).toFixed(3)+' ms')+pct((k+1)*100/(r.trace.length||1))+([0,1,7,8].includes(mode)?'<div class="mapbox"><canvas id="labMap" aria-label="Search graph"></canvas></div>'+legend([['Explored','purple'],['Frontier','amber'],['Path','cyan']]):'')+output())),stack(panel('Experiment inputs',pad(controls()))+panel('Pseudocode',pad('<pre class="code">'+code+'</pre><h3>Advantages</h3>'+info(pro)+'<h3>Limitations</h3>'+info(con)))))
 }
 export function labDraw(){
  if(!$('#labMap')||!result)return

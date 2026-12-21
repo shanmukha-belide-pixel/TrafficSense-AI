@@ -6,3 +6,7 @@ node_modules/
 .env*
 .DS_Store
 public/TrafficSense-AI.zip
+__pycache__/
+*.py[cod]
+backend/*.db
+.pytest_cache/

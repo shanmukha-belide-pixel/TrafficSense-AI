@@ -1,0 +1,3 @@
+# Optional packages for ASGI deployment (backend/server.py already runs with zero dependencies on Python 3.11+)
+fastapi>=0.115,<1.0
+uvicorn>=0.32,<1.0

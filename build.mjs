@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import {execFileSync} from 'node:child_process'
 const zip='public/TrafficSense-AI.zip'
 fs.rmSync(zip,{force:true})
-execFileSync('zip',['-q','-r',zip,'cloudflare.mjs','schema.mjs','wrangler.jsonc','.gitignore','README.md','package.json','build.mjs','worker.mjs','drizzle','tests.mjs','check.mjs','data-tests.mjs','street-tests.mjs','real-tests.mjs','public',...(fs.existsSync('LICENSE')?['LICENSE']:[]),'-x','*.zip'])
+execFileSync('zip',['-q','-r',zip,'cloudflare.mjs','schema.mjs','wrangler.jsonc','.gitignore','README.md','package.json','requirements.txt','build.mjs','worker.mjs','backend','drizzle','tests.mjs','check.mjs','data-tests.mjs','street-tests.mjs','real-tests.mjs','public',...(fs.existsSync('LICENSE')?['LICENSE']:[]),'-x','*.zip','*__pycache__*','*.pyc','*.db'])
 const types={webp:'image/webp',js:'text/javascript; charset=utf-8',html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',woff2:'font/woff2',svg:'image/svg+xml',txt:'text/plain; charset=utf-8'}
 let assets={}
 // The source download belongs to the static site, never to the Worker module.

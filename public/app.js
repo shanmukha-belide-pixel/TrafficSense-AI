@@ -14,10 +14,11 @@ import {cityID,changeMode} from './cities.js'
 import {citySelect,cityMode,viewToggle,changeCity,simulationCityPresets,fromPreset,cityDashboard,mountCity,refreshCity,selectTrial,areaSelect,cityAction} from './cities.js'
 import {avg,sum,key,classes,inputs,model,predict,algorithms,search,plan,load,blocked,cost,ids,tree,classify,infer,rules,junction,clamp} from './ai.js'
 import {City,defaults,scenario,scenarios,agentInfo,axes,types,trainEpisode,compare} from './engine.js'
+import {pythonState,probePythonBackend,onPythonState,callPythonAI} from './ai-client.js'
 import {view,track,resetView,zoom,draw,attach,remaining} from './map.js'
 import {$,$$,esc,ic,btn,badge,chip,row,actions,stack,info,box,bar,panel,pad,layout,sel,field,fields,input,range,check,nodes,roadList,table,record,stats,pct,live,legend,node,steps,format,duration,chart,spark,plot} from './ui.js'
 import {lab,labAction,labChange,labDraw,stopLab} from './lab.js'
-let reportLab=false,useTwin=true,useStreets=true,watched=null,advice=null,adviceAt=-1,previousAlert='',lastAdvisorKey=''
+let reportLab=false,useTwin=true,useStreets=true,watched=null,advice=null,adviceAt=-1,previousAlert='',lastAdvisorKey='',pyAdvisorSig='',pyAdvisorMs=null
 const pages=[
  ['Home','House'],['Command Center','LayoutDashboard'],['Live Simulation','Map'],['AI Agents','Bot'],['Route Optimization','Route'],['Signal Scheduling','TrafficCone'],['Emergency Control','Siren'],['Knowledge & Logic','BrainCircuit'],['Traffic Prediction','ChartNoAxesCombined'],['Reinforcement Learning','GraduationCap'],['AI Algorithm Lab','FlaskConical'],['Analytics & Reports','ChartColumn'],['Settings','Settings'],['About','Info'],['Signal comparison','ArrowRightLeft']]
 const slug=i=>pages[i][0].toLowerCase().replace(/ & /g,'-').replaceAll(' ','-')
@@ -79,10 +80,11 @@ function modal(title,html){let el=$('#dialog');el.innerHTML=bar(title,btn('close
 let pendingLab=false
 function isReal(){return screen===1&&cityMode()}
 function inLab(){return screen>=2&&screen<=10||screen===11&&reportLab||screen===1&&!cityMode()}
+const runtimeTag=()=>pythonState.available?'Python '+esc(pythonState.version)+' AI backend':inLab()||screen===14?'Simulation lab':'Real-world data'
 function nav(){
  let link=i=>'<a href="#'+slug(i)+'" class="'+(screen===i?'active':'')+'" title="'+pages[i][0]+'">'+ic(pages[i][1])+'<span>'+(i===9?'Reinforcement Learning':pages[i][0])+'</span>'+(i===3&&inLab()?'<span class="count">'+sim.agents.filter(a=>a.enabled).length+'</span>':'')+'</a>'
  let group=(s,arr)=>'<div class="navlabel">'+s+'</div>'+arr.map(link).join('')
- $('#sidebar').innerHTML=brand+'<nav>'+group('Overview',[0,1])+'<div class="navlabel">Simulation lab</div>'+[2,14,3,4,5,6,7,8,9,10].map(link).join('')+group('Reports',[11])+'</nav><div class="foot">'+link(12)+link(13)+'<div class="online">'+ic(inLab()||screen===14?'FlaskConical':'Layers')+'<span>'+(inLab()||screen===14?'Simulation lab':'Real-world data')+'</span></div></div>'
+ $('#sidebar').innerHTML=brand+'<nav>'+group('Overview',[0,1])+'<div class="navlabel">Simulation lab</div>'+[2,14,3,4,5,6,7,8,9,10].map(link).join('')+group('Reports',[11])+'</nav><div class="foot">'+link(12)+link(13)+'<div class="online">'+ic(pythonState.available?'Cpu':inLab()||screen===14?'FlaskConical':'Layers')+'<span>'+runtimeTag()+'</span></div></div>'
  $('#header').innerHTML=btn('menu','','PanelLeft','ghost','Toggle navigation')+'<span class="sep"></span><span class="muted crumb">Workspace</span>'+ic('ChevronRight','crumb muted')+'<span class="crumb">'+pages[screen][0]+'</span><div class="push row clock">'+ic('Clock3')+'<span id="clock"></span></div>'+citySelect()+btn('switchTheme','',sim.cfg.theme==='Dark'?'Sun':'Moon','ghost themeSwitch','Switch to '+(sim.cfg.theme==='Dark'?'light':'dark')+' mode')+'<span class="sep"></span>'+(inLab()?btn('notifications','','Bell','ghost bell '+(sim.time>lastRead?'new':''),'Simulation notifications'):btn('sources','','Info','ghost','Data sources'))+'<button data-action="go:12" class="avatar" title="Preferences">TS</button>'
  clock()
 }
@@ -196,6 +198,14 @@ function getRouteAdvice(logDecision=false){
   const why=!rec.bestPath.length?(rec.optimal.p.length?'No solution under '+algLabel+'; A* takes '+format(rec.optimal.c)+' s':'All corridors from initial to final path are blocked'):rec.matchesSelected?'Evaluated with '+algLabel+' under current traffic':rec.initialBlocked?'Selected path is closed; '+algLabel+' reroutes around blockage':rec.saving>0.05?algLabel+' saves '+format(rec.saving)+' s vs selected path':rec.saving<-0.05?algLabel+' adds '+format(-rec.saving)+' s vs selected path':algLabel+' weighted time '+format(rec.bestCost)+' s'
   advisor.run(sim,algLabel+' · '+fromName+' → '+toName,()=>[decision,why,rec.bestPath.length?bestText:'Wait for corridor clearance'])
  }
+ if(pythonState.available&&pyAdvisorSig!==sig){
+  pyAdvisorSig=sig
+  callPythonAI('advise',{g:sim.g,from:source,to:dest,selectedPath,weather:sim.cfg.weather,alg,limit:sim.cfg.limit,width:sim.cfg.width}).then(res=>{
+   if(!res||pyAdvisorSig!==sig)return
+   pyAdvisorMs=res.ms
+   if(screen===4)replaceLive('advisor',advisorPanel())
+  })
+ }
  return rec
 }
 function advisorPanel(){
@@ -209,7 +219,7 @@ function advisorPanel(){
  const limitNote=alg===3?' within depth limit '+sim.cfg.limit:alg===7?' (stopped at local minimum)':alg===8?' with beam width '+sim.cfg.width:''
  const summary=!rec.bestPath.length?esc(algLabel)+' could not find an open path from '+placeLabel(rec.from)+' to '+placeLabel(rec.to)+limitNote+'.'+(rec.optimal?.p?.length?' A* finds a route in '+format(rec.optimal.c)+' s.':' All corridors are blocked.'):rec.matchesSelected?esc(algLabel)+' matches your selected path ('+format(rec.bestCost)+' s, '+rec.bestExpansions+' expansions).'+(note||(rec.nextBest?' Next-best backup takes '+format(rec.nextBest.c)+' s.':'')):rec.initialBlocked?'The selected path is blocked'+(rec.hot?' at '+placeLabel(rec.hot.i)+' – '+placeLabel(rec.hot.j):'')+'. '+esc(algLabel)+' suggests a detour in '+format(rec.bestCost)+' s.'+note:rec.saving>0.05?esc(algLabel)+' saves '+format(rec.saving)+' s compared to the selected path'+(rec.hot?' by bypassing congestion at '+placeLabel(rec.hot.i)+' – '+placeLabel(rec.hot.j):'')+'.'+note:rec.saving<-0.05?esc(algLabel)+' suggests a '+rec.bestDist+' m path taking '+format(rec.bestCost)+' s (+'+format(-rec.saving)+' s vs selected path).'+(note):esc(algLabel)+' suggests an equal-time route ('+format(rec.bestCost)+' s, '+rec.bestDist+' m) from '+placeLabel(rec.from)+' to '+placeLabel(rec.to)+'.'+note
  const rowHtml=(labelText,nodes,costVal,distVal,cl)=>'<div class="watched '+cl+'"><div><small class="bestMeta">'+labelText+'</small><b>'+(nodes.length?nodes.map(placeLabel).join(' → '):'Unavailable')+'</b></div><span>'+(Number.isFinite(costVal)?format(costVal)+' s · '+distVal+' m':'Closed')+'</span></div>'
- return box(stack('<div class="between">'+row(chip('Navigation','green')+'<h3>Route Advisor · AG-10</h3>')+row(badge(algLabel,'cyan')+tag)+'</div>'+info(summary)+rowHtml('Selected / initial path',rec.initialPath,rec.initialCost,rec.initialDist,'cyan')+(rec.bestPath.length?rowHtml(esc(algLabel)+' suggested path',rec.bestPath,rec.bestCost,rec.bestDist,rec.saving<-0.05?'amber':'green'):'')+actions((rec.bestPath.length?btn('applyBestRoute',(rec.matchesSelected?'Animate ':'Use ')+algLabel+' route','Navigation',rec.matchesSelected?'':'primary'):'')+btn('inspect:9','Agent log','Bot'))),'watchCard advisorCard')
+ return box(stack('<div class="between">'+row(chip('Navigation','green')+'<h3>Route Advisor · AG-10</h3>')+row(badge(algLabel,'cyan')+tag+(pythonState.available&&pyAdvisorMs!=null?badge('Python '+pyAdvisorMs.toFixed(1)+' ms','green'):''))+'</div>'+info(summary)+rowHtml('Selected / initial path',rec.initialPath,rec.initialCost,rec.initialDist,'cyan')+(rec.bestPath.length?rowHtml(esc(algLabel)+' suggested path',rec.bestPath,rec.bestCost,rec.bestDist,rec.saving<-0.05?'amber':'green'):'')+actions((rec.bestPath.length?btn('applyBestRoute',(rec.matchesSelected?'Animate ':'Use ')+algLabel+' route','Navigation',rec.matchesSelected?'':'primary'):'')+btn('inspect:9','Agent log','Bot'))),'watchCard advisorCard')
 }
 function evaluateRoute(force=false){
  if(!force&&adviceAt>=0&&sim.time>=adviceAt&&sim.time-adviceAt<4)return
@@ -360,7 +370,7 @@ function render(){
  if(!isReal())configureMap(cityID(),'metro')
  document.body.classList.toggle('light',sim.cfg.theme==='Light')
  nav();document.title=pages[screen][0]+' | TrafficSense AI'
- $('#page').innerHTML=[home,dashboard,simulation,agentPage,routePage,signalPage,emergency,logic,prediction,learning,()=>lab(sim),analytics,settings,about,()=>showcase(cityID())][screen]()
+ $('#page').innerHTML=[home,dashboard,simulation,agentPage,routePage,signalPage,emergency,logic,prediction,learning,()=>lab(sim,render),analytics,settings,about,()=>showcase(cityID())][screen]()
  if(inLab()&&!(screen===2&&(useTwin||useStreets)))$('#page').insertAdjacentHTML?.('afterbegin','<section class="labBanner">'+ic('FlaskConical')+'<span>Simulation lab · Vehicles, signal states and delays are simulated.</span>'+btn('backToReal','View real data','','link push')+'</section>')
  if(keepExpanded){
   $('.mapcard')?.classList.add('expanded')
@@ -631,6 +641,8 @@ document.addEventListener('keydown',e=>{
 window.onhashchange=navigate;window.onresize=()=>{if(innerWidth<=1120)document.body.classList.remove('mini');if(screen===0&&$('#home3d'))paintHome();paint();refreshCharts()}
 window.onpagehide=snapshot;document.addEventListener('keydown',e=>{if(e.key==='Escape'){const expand=$('.expanded [data-action="expand"]');if(expand)expand.innerHTML=ic('Maximize');$('.expanded')?.classList.remove('expanded');document.body.classList.remove('open');paint()}})
 navigate()
+onPythonState(()=>{nav();if(screen===4||screen===10)render()})
+probePythonBackend()
 if(!simReady&&typeof requestAnimationFrame==='function')setTimeout(ensureSim,120)
 if(recovered)toast('The previous simulation could not be restored. A new run has started with your preferences.',true)
 let elapsed=0
