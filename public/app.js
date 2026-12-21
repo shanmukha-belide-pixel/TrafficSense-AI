@@ -175,7 +175,7 @@ function agentPage(){
 }
 function pathFields(){return fields(field('Origin',sel('source',namedNodes(),source)),field('Destination',sel('destination',namedNodes(),dest)))}
 function resultBlock(){
- if(!route)return info('Cyan marks the selected route on the map. Compare or switch paths using AG-10 Route Advisor above, or click Start to animate a search.')
+ if(!route)return info('Cyan marks the selected route on the map. Compare paths with AG-10 Route Advisor above ('+esc(algorithms[alg])+'), or click Start to animate '+esc(algorithms[alg])+'.')
  let r=route,done=frame>=r.trace.length,s=r.trace[frame-1]
  return stack(row(badge(done?r.p.length?'Route found':'No solution':'Exploring',done&&!r.p.length?'red':'cyan')+'<small>'+frame+' / '+r.trace.length+' expansions</small>')+stats([['Distance',done&&r.p.length?r.l+' m':'—'],['Time / cost',done&&r.p.length?format(r.c)+' s':'—'],['Visited',new Set(r.trace.slice(0,frame).map(v=>v.i)).size],['Execution',r.ms.toFixed(3)+' ms']])+(done&&r.p.length?steps(r.p.map(placeLabel)):'')+info('Traversal • '+r.trace.slice(0,frame).map(t=>placeLabel(t.i)).join(' → '))+info('Frontier • '+(s?.frontier.map(placeLabel).join(', ')||'Empty'))+info([2,6].includes(r.alg)?'Minimum travel time under the current weights. A* uses grid distance × the cheapest edge, a lower bound.':'This method does not guarantee the lowest travel time.')+info('Each edge costs distance / 12 m/s, adjusted for congestion and weather. Results use the network at search time.'))
 }
@@ -184,34 +184,37 @@ function routeComparison(){
 }
 function getRouteAdvice(logDecision=false){
  const selectedPath=route?.p?.length>=2&&route.p[0]===source&&route.p.at(-1)===dest?route.p:watched
- const rec=recommendBestRoute(sim.g,source,dest,selectedPath,sim.cfg.weather)
+ const rec=recommendBestRoute(sim.g,source,dest,selectedPath,sim.cfg.weather,alg,sim.cfg.limit,sim.cfg.width)
  const advisor=sim.agents[9]
  if(!rec||!advisor?.enabled)return rec
- const sig=cityID()+':'+source+'->'+dest+':'+rec.initialPath.join('-')+'=>'+rec.bestPath.join('-')+':'+Math.round(rec.bestCost*10)+':'+Math.round(rec.initialCost*10)
+ const sig=cityID()+':'+alg+':'+sim.cfg.limit+':'+sim.cfg.width+':'+source+'->'+dest+':'+rec.initialPath.join('-')+'=>'+rec.bestPath.join('-')+':'+Math.round(rec.bestCost*10)+':'+Math.round(rec.initialCost*10)
  if(logDecision&&lastAdvisorKey!==sig){
   lastAdvisorKey=sig
-  const fromName=placeLabel(source),toName=placeLabel(dest)
+  const fromName=placeLabel(source),toName=placeLabel(dest),algLabel=rec.algName
   const bestText=rec.bestPath.map(placeLabel).join(' → ')
-  const decision=!rec.bestPath.length?'No open route from '+fromName+' to '+toName:rec.matchesSelected?'Selected path is optimal ('+format(rec.bestCost)+' s)':'Suggest '+bestText
-  const why=!rec.bestPath.length?'All corridors from initial to final path are blocked':rec.matchesSelected?'Matches lowest weighted A* time under current traffic':rec.initialBlocked?'Selected path is closed; rerouting around blockage':rec.saving>0?'Saves '+format(rec.saving)+' s vs selected path':'Lowest weighted travel time ('+format(rec.bestCost)+' s)'
-  advisor.run(sim,fromName+' → '+toName,()=>[decision,why,rec.bestPath.length?bestText:'Wait for corridor clearance'])
+  const decision=!rec.bestPath.length?algLabel+' found no open route from '+fromName+' to '+toName:rec.matchesSelected?algLabel+' matches selected path ('+format(rec.bestCost)+' s)':algLabel+' suggests '+bestText
+  const why=!rec.bestPath.length?(rec.optimal.p.length?'No solution under '+algLabel+'; A* takes '+format(rec.optimal.c)+' s':'All corridors from initial to final path are blocked'):rec.matchesSelected?'Evaluated with '+algLabel+' under current traffic':rec.initialBlocked?'Selected path is closed; '+algLabel+' reroutes around blockage':rec.saving>0.05?algLabel+' saves '+format(rec.saving)+' s vs selected path':rec.saving<-0.05?algLabel+' adds '+format(-rec.saving)+' s vs selected path':algLabel+' weighted time '+format(rec.bestCost)+' s'
+  advisor.run(sim,algLabel+' · '+fromName+' → '+toName,()=>[decision,why,rec.bestPath.length?bestText:'Wait for corridor clearance'])
  }
  return rec
 }
 function advisorPanel(){
- const advisor=sim.agents[9]
- if(!advisor?.enabled)return box(stack('<div class="between">'+row(chip('Navigation','amber')+'<h3>Route Advisor · AG-10</h3>')+badge('Disabled','amber',true)+'</div>'+info('Enable AG-10 Route Advisor to compare your selected path with the fastest weighted route from origin to destination.')+actions(btn('toggle:9','Enable AG-10','Navigation','primary')+btn('inspect:9','Agent log','Bot'))),'watchCard advisorCard')
+ const advisor=sim.agents[9],algLabel=algorithms[alg]
+ if(!advisor?.enabled)return box(stack('<div class="between">'+row(chip('Navigation','amber')+'<h3>Route Advisor · AG-10</h3>')+row(badge(algLabel,'cyan')+badge('Disabled','amber',true))+'</div>'+info('Enable AG-10 Route Advisor to evaluate your route using '+esc(algLabel)+'.')+actions(btn('toggle:9','Enable AG-10','Navigation','primary')+btn('inspect:9','Agent log','Bot'))),'watchCard advisorCard')
  const rec=getRouteAdvice(true)
- if(!rec)return box(stack('<div class="between">'+row(chip('Navigation','green')+'<h3>Route Advisor · AG-10</h3>')+badge('Standby','cyan',true)+'</div>'+info('Choose distinct Origin and Destination junctions so AG-10 can suggest the best route from initial to final path.')),'watchCard advisorCard')
- const tag=!rec.bestPath.length?badge('No open path','red',true):rec.matchesSelected?badge('Optimal route','green',true):badge('Better path found','amber',true)
- const summary=!rec.bestPath.length?'All corridors between '+placeLabel(rec.from)+' and '+placeLabel(rec.to)+' are blocked.':rec.matchesSelected?(rec.nextBest?'Selected path is already the quickest route ('+format(rec.bestCost)+' s). Next-best backup takes '+format(rec.nextBest.c)+' s.':'Selected path matches the fastest AI route under current congestion and weather ('+format(rec.bestCost)+' s).'):rec.initialBlocked?'The selected path is blocked'+(rec.hot?' at '+placeLabel(rec.hot.i)+' – '+placeLabel(rec.hot.j):'')+'. Follow the AI best path to reach '+placeLabel(rec.to)+'.':'Following the AI best path saves '+format(rec.saving)+' s compared to the selected path'+(rec.hot?' by bypassing congestion at '+placeLabel(rec.hot.i)+' – '+placeLabel(rec.hot.j):'')+'.'
+ if(!rec)return box(stack('<div class="between">'+row(chip('Navigation','green')+'<h3>Route Advisor · AG-10</h3>')+row(badge(algLabel,'cyan')+badge('Standby','cyan',true))+'</div>'+info('Choose distinct Origin and Destination junctions so AG-10 can suggest a route using '+esc(algLabel)+'.')),'watchCard advisorCard')
+ const optimalDiff=rec.bestPath.length&&rec.optimal?.p?.length?rec.bestCost-rec.optimal.c:0
+ const tag=!rec.bestPath.length?badge('No path found','red',true):rec.matchesSelected?badge(optimalDiff<=0.05?'Optimal match':'Matches selected',optimalDiff<=0.05?'green':'cyan',true):rec.saving>0.05?badge(Number.isFinite(rec.saving)?'Saves '+format(rec.saving)+' s':'Faster path','green',true):rec.saving<-0.05?badge('Slower route','amber',true):badge('Alternate path','cyan',true)
+ const note=optimalDiff>0.1&&rec.optimal?.p?.length?' (A* lowest time: '+format(rec.optimal.c)+' s.)':''
+ const limitNote=alg===3?' within depth limit '+sim.cfg.limit:alg===7?' (stopped at local minimum)':alg===8?' with beam width '+sim.cfg.width:''
+ const summary=!rec.bestPath.length?esc(algLabel)+' could not find an open path from '+placeLabel(rec.from)+' to '+placeLabel(rec.to)+limitNote+'.'+(rec.optimal?.p?.length?' A* finds a route in '+format(rec.optimal.c)+' s.':' All corridors are blocked.'):rec.matchesSelected?esc(algLabel)+' matches your selected path ('+format(rec.bestCost)+' s, '+rec.bestExpansions+' expansions).'+(note||(rec.nextBest?' Next-best backup takes '+format(rec.nextBest.c)+' s.':'')):rec.initialBlocked?'The selected path is blocked'+(rec.hot?' at '+placeLabel(rec.hot.i)+' – '+placeLabel(rec.hot.j):'')+'. '+esc(algLabel)+' suggests a detour in '+format(rec.bestCost)+' s.'+note:rec.saving>0.05?esc(algLabel)+' saves '+format(rec.saving)+' s compared to the selected path'+(rec.hot?' by bypassing congestion at '+placeLabel(rec.hot.i)+' – '+placeLabel(rec.hot.j):'')+'.'+note:rec.saving<-0.05?esc(algLabel)+' suggests a '+rec.bestDist+' m path taking '+format(rec.bestCost)+' s (+'+format(-rec.saving)+' s vs selected path).'+(note):esc(algLabel)+' suggests an equal-time route ('+format(rec.bestCost)+' s, '+rec.bestDist+' m) from '+placeLabel(rec.from)+' to '+placeLabel(rec.to)+'.'+note
  const rowHtml=(labelText,nodes,costVal,distVal,cl)=>'<div class="watched '+cl+'"><div><small class="bestMeta">'+labelText+'</small><b>'+(nodes.length?nodes.map(placeLabel).join(' → '):'Unavailable')+'</b></div><span>'+(Number.isFinite(costVal)?format(costVal)+' s · '+distVal+' m':'Closed')+'</span></div>'
- return box(stack('<div class="between">'+row(chip('Navigation','green')+'<h3>Route Advisor · AG-10</h3>')+tag+'</div>'+info(summary)+rowHtml('Selected / initial path',rec.initialPath,rec.initialCost,rec.initialDist,'cyan')+(rec.bestPath.length?rowHtml('AI best path to destination',rec.bestPath,rec.bestCost,rec.bestDist,'green'):'')+actions((rec.bestPath.length?btn('applyBestRoute',rec.matchesSelected?'Animate best route':'Use AI best route','Navigation',rec.matchesSelected?'':'primary'):'')+btn('inspect:9','Agent log','Bot'))),'watchCard advisorCard')
+ return box(stack('<div class="between">'+row(chip('Navigation','green')+'<h3>Route Advisor · AG-10</h3>')+row(badge(algLabel,'cyan')+tag)+'</div>'+info(summary)+rowHtml('Selected / initial path',rec.initialPath,rec.initialCost,rec.initialDist,'cyan')+(rec.bestPath.length?rowHtml(esc(algLabel)+' suggested path',rec.bestPath,rec.bestCost,rec.bestDist,rec.saving<-0.05?'amber':'green'):'')+actions((rec.bestPath.length?btn('applyBestRoute',(rec.matchesSelected?'Animate ':'Use ')+algLabel+' route','Navigation',rec.matchesSelected?'':'primary'):'')+btn('inspect:9','Agent log','Bot'))),'watchCard advisorCard')
 }
 function evaluateRoute(force=false){
  if(!force&&adviceAt>=0&&sim.time>=adviceAt&&sim.time-adviceAt<4)return
  adviceAt=sim.time
- advice=inspectPath(sim.g,source,dest,watched,sim.cfg.weather)
+ advice=screen===4?inspectPath(sim.g,source,dest,watched,sim.cfg.weather,alg,sim.cfg.limit,sim.cfg.width):inspectPath(sim.g,source,dest,watched,sim.cfg.weather)
  if(!advice)return
  watched=advice.path
  if(!advice.hot){previousAlert='';return}
@@ -222,7 +225,7 @@ function evaluateRoute(force=false){
  }
 }
 function detourPanel(){
- evaluateRoute()
+ evaluateRoute(screen===4)
  let r=advice
  if(!r)return box(info('Choose different endpoints to monitor traffic.'))
  let title='Route monitor',color='cyan',desc='No heavy traffic on this route. Checking every four simulated seconds.'
@@ -547,13 +550,13 @@ document.addEventListener('click',e=>{
  break}
  case 'applyBestRoute':{
  const rec=getRouteAdvice(false)
- if(!rec?.bestPath?.length){toast('No open route between the selected junctions.',true);break}
- watched=rec.bestPath;alg=6
+ if(!rec?.bestPath?.length){toast('No open route found with '+algorithms[alg]+' between the selected junctions.',true);break}
+ watched=rec.bestPath
  route=search(sim.g,source,dest,alg,sim.cfg.limit,sim.cfg.width,sim.cfg.weather)
  frame=0
- if(sim.agents[9]?.enabled)sim.agents[9].run(sim,placeLabel(source)+' → '+placeLabel(dest),()=>['Applied best route',rec.saving>0&&Number.isFinite(rec.saving)?'Saves '+format(rec.saving)+' s vs selected path':'Optimal weighted path ('+format(rec.bestCost)+' s)',rec.bestPath.map(placeLabel).join(' → ')])
+ if(sim.agents[9]?.enabled)sim.agents[9].run(sim,algorithms[alg]+' · '+placeLabel(source)+' → '+placeLabel(dest),()=>['Applied '+algorithms[alg]+' route',rec.saving>0&&Number.isFinite(rec.saving)?'Saves '+format(rec.saving)+' s vs selected path':'Travel time '+format(rec.bestCost)+' s',rec.bestPath.map(placeLabel).join(' → ')])
  replayRoute()
- toast('AG-10 best route applied from '+placeLabel(source)+' to '+placeLabel(dest)+'.')
+ toast(algorithms[alg]+' route applied from '+placeLabel(source)+' to '+placeLabel(dest)+'.')
  break}
  case 'search':startRoute();break
  case 'clearSearch':clearRoute();watched=null;render();break
@@ -610,13 +613,13 @@ document.addEventListener('change',e=>{
  case 'goal':goal=v;break
  case 'source':source=n;watched=null;clearRoute();break
  case 'destination':dest=n;watched=null;clearRoute();break
- case 'alg':alg=n;clearRoute();break
+ case 'alg':alg=n;watched=null;clearRoute();break
  case 'peak':c.peak=el.checked;c.rates=c.peak?[32,41,12,17]:defaults.rates.slice();break
  case 'query':return
  default:if(k in defaults)c[k]=el.type==='checkbox'?el.checked:typeof defaults[k]==='number'?n:v;else return
  }
  c.fixed=clamp(c.fixed,c.min,c.max);snapshot()
- if(!k.startsWith('rate')&&!['seed','alpha','gamma','epsilon','episodes','fixed','wait','notify','weather','speed','width','limit'].includes(k))render()
+ if(!k.startsWith('rate')&&(screen===4&&['width','limit','weather'].includes(k)||!['seed','alpha','gamma','epsilon','episodes','fixed','wait','notify','weather','speed','width','limit'].includes(k))){if(screen===4&&['width','limit'].includes(k)){watched=null;clearRoute()}render()}
 })
 document.addEventListener('keydown',e=>{
  if(screen===14&&e.key==='Escape'&&document.body.classList.contains('presenting'))demoAction('demoPresent',null,render)

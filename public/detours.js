@@ -1,12 +1,13 @@
-import {search,load,blocked,cost,key,junction,clamp} from './ai.js'
+import {algorithms,search,load,blocked,cost,key,junction,clamp} from './ai.js'
 
 // Monitor the selected path rather than replacing the user's route on each tick.
-export function inspectPath(g,from,to,path,weather){
- const solve=edges=>search(edges,from,to,6,12,2,weather)
+export function inspectPath(g,from,to,path,weather,alg=6,limit=12,width=2){
+ const solve=edges=>search(edges,from,to,alg,limit,width,weather)
  if(from===to)return null
  if(!path?.length||path[0]!==from||path.at(-1)!==to){
   const baseline=Object.fromEntries(Object.entries(g).map(([k,e])=>[k,{...e,load:0,extra:0,blocked:false,accident:false}]))
   path=solve(baseline).p
+  if(!path.length)return {path:[],time:Infinity,unreachable:true}
  }
  let links=path.slice(1).map((n,i)=>g[key(path[i],n)])
  const closed=links.some(blocked),risk=links.filter(e=>blocked(e)||load(e)>=60).sort((a,b)=>Number(blocked(b))-Number(blocked(a))||load(b)-load(a))
@@ -34,28 +35,34 @@ export function pathSummary(g,path,weather){
  }
  return {cost:closed?Infinity:total,dist,blocked:closed,hot}
 }
-export function recommendBestRoute(g,from,to,selectedPath,weather){
+export function recommendBestRoute(g,from,to,selectedPath,weather,alg=6,limit=12,width=2){
  if(from===to)return null
- const best=search(g,from,to,6,12,2,weather)
+ const suggested=search(g,from,to,alg,limit,width,weather)
+ const optimal=alg===6?suggested:search(g,from,to,6,12,2,weather)
+ const baselineEdges=Object.fromEntries(Object.entries(g).map(([k,e])=>[k,{...e,load:0,extra:0,blocked:false,accident:false}]))
  const validSelected=selectedPath?.length>=2&&selectedPath[0]===from&&selectedPath.at(-1)===to
- const initialPath=validSelected?selectedPath:search(Object.fromEntries(Object.entries(g).map(([k,e])=>[k,{...e,load:0,extra:0,blocked:false,accident:false}])),from,to,6,12,2,weather).p
+ let initialPath=validSelected?selectedPath:search(baselineEdges,from,to,alg,limit,width,weather).p
+ if(!initialPath.length)initialPath=search(baselineEdges,from,to,6,12,2,weather).p
  const initial=pathSummary(g,initialPath,weather)
- const matchesSelected=best.p.length>0&&best.p.length===initialPath.length&&best.p.every((n,i)=>n===initialPath[i])
- const saving=best.p.length?(initial.blocked?Infinity:Math.max(0,initial.cost-best.c)):0
+ const matchesSelected=suggested.p.length>0&&suggested.p.length===initialPath.length&&suggested.p.every((n,i)=>n===initialPath[i])
+ const bestCost=suggested.p.length?suggested.c:Infinity
+ const saving=suggested.p.length?(initial.blocked?Infinity:initial.cost-suggested.c):0
  let nextBest=null
- if(best.p.length>1){
+ if(suggested.p.length>1){
   const candidates=[]
-  for(let i=1;i<best.p.length;i++){
-   const k=key(best.p[i-1],best.p[i])
-   const alt=search({...g,[k]:{...g[k],blocked:true}},from,to,6,12,2,weather)
+  for(let i=1;i<suggested.p.length;i++){
+   const k=key(suggested.p[i-1],suggested.p[i])
+   const alt=search({...g,[k]:{...g[k],blocked:true}},from,to,alg,limit,width,weather)
    if(alt.p.length)candidates.push(alt)
   }
   candidates.sort((a,b)=>a.c-b.c)
   nextBest=candidates[0]||null
  }
  return {
-  from,to,initialPath,initialCost:initial.cost,initialDist:initial.dist,initialBlocked:initial.blocked,
-  bestPath:best.p,bestCost:best.c,bestDist:best.l,matchesSelected,saving,nextBest,
+  from,to,alg,algName:algorithms[alg],
+  initialPath,initialCost:initial.cost,initialDist:initial.dist,initialBlocked:initial.blocked,
+  bestPath:suggested.p,bestCost,bestDist:suggested.l,bestExpansions:suggested.trace.length,
+  optimal,matchesSelected,saving,nextBest,
   hot:initial.hot[0]||null
  }
 }

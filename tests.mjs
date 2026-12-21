@@ -272,7 +272,7 @@ test('AI Concepts Mapping links point to the named source declarations',async()=
 })
 
 test('Route Advisor recommends the best path from initial to final path relative to selected path',async()=>{
- const {recommendBestRoute}=await import('./public/detours.js')
+ const {inspectPath,recommendBestRoute}=await import('./public/detours.js')
  const g=graph(),baseline=search(g,0,11,6,12,2,'Clear').p
  assert(baseline.length>=4)
  const bottleneck=key(baseline[0],baseline[1])
@@ -290,6 +290,17 @@ test('Route Advisor recommends the best path from initial to final path relative
  const closed=recommendBestRoute(g,0,11,baseline,'Clear')
  assert.equal(closed.bestPath.length,0)
  assert.equal(recommendBestRoute(g,0,0,baseline,'Clear'),null)
+ const bfsGraph=graph(),bfsPath=search(bfsGraph,0,11,0,12,2,'Clear').p
+ const bfsRec=recommendBestRoute(bfsGraph,0,11,null,'Clear',0,6,2)
+ assert.equal(bfsRec.alg,0)
+ assert.equal(bfsRec.algName,'Breadth-first')
+ assert.deepEqual(bfsRec.bestPath,bfsPath)
+ const limited=recommendBestRoute(bfsGraph,0,11,null,'Clear',3,3,2)
+ assert.equal(limited.algName,'Depth-limited')
+ assert.equal(limited.bestPath.length,0)
+ assert(limited.optimal.p.length>=4)
+ const dfsWatch=inspectPath(bfsGraph,0,11,null,'Clear',1,12,2)
+ assert.deepEqual(dfsWatch.path,search(bfsGraph,0,11,1,12,2,'Clear').p)
 })
 
 test('Route network map draws only the selected path without background grid roads or extra overlays',async()=>{
